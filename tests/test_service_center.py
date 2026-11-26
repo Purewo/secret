@@ -15,7 +15,23 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 from agent_vault.api_keys import ApiKeyStore
+from agent_vault.cyberstream_catalog import CATEGORIES, OPS, discover
 from agent_vault.service_center import MOVIES, CyberStream, build_app
+
+
+def test_category_discovery_and_upload_schema():
+    groups = discover("CyberStream")
+    assert {item["category"] for item in groups} == set(CATEGORIES)
+    summaries = [op for group in groups for op in discover(group["category"])]
+    assert {op["operation"] for op in summaries} == set(OPS)
+    assert all("inputSchema" not in op for op in summaries)
+    upload = "cyberstream.subtitles.upload"
+    assert discover("上传本地字幕")[0]["operation"] == upload
+    assert "content_base64" in discover(upload)[0]["inputSchema"]["required"]
+    args = dict(resource_id="8e060618-3d8e-4536-a4fc-fad92483b520",
+                filename="../字幕.srt", content_base64="YQ==")
+    with pytest.raises(ValueError):
+        OPS[upload].model.model_validate(args)
 
 
 def test_mcp_discovery_call_and_revocation(vault_home, fake_keyring):

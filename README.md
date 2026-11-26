@@ -15,7 +15,7 @@ uv run agent-vault init
 
 ### 服务中心与 CyberStream
 
-在侧栏打开“服务中心”，选择“管理 API 密钥”，在对应 Key 的权限中勾选 **服务中心 → CyberStream**。一次勾选授权该服务当前和以后新增的全部操作。当前提供片库查询。新 Key 默认没有服务权限。旧 Key 已获得的片库查询权限自动映射到 CyberStream 服务，其余旧 Key 仍需手动授权。运行 MCP 的进程与 Web 管理台应使用同一个保险库数据目录。
+在侧栏打开“服务中心”，选择“管理 API 密钥”，在对应 Key 的权限中勾选 **服务中心 → CyberStream**。一次勾选授权该服务当前和以后新增的全部操作。操作按找片与看片单、资源库、剧集与播放、收藏与续看、字幕、站外资源搜索、扫描与任务、资料整理八类展示。新 Key 默认没有服务权限。旧 Key 已获得的片库查询权限自动映射到 CyberStream 服务，其余旧 Key 仍需手动授权。运行 MCP 的进程与 Web 管理台应使用同一个保险库数据目录。
 
 从源码启动 MCP，下面假定已把 CyberStream 的服务端访问令牌存入保险库变量 `CYBERSTREAM_API_TOKEN`。该令牌只由服务中心使用。给 Agent 配置的是上一步授权的 Servercenter API Key。
 
@@ -27,11 +27,19 @@ uv run --extra services agent-vault run CYBERSTREAM_API_TOKEN -- python -m agent
 
 云端 Agent 使用管理台同源的 HTTPS `/mcp` 地址，服务中心页面会显示完整地址。本机默认入口为 `http://127.0.0.1:2006/mcp`。传输方式为 Streamable HTTP，认证头为 `Authorization: Bearer <Servercenter API Key>`。部署时将公开的 `/mcp` 反向代理到本机监听地址，并将上游 Host 设为本机地址。可以用 `--port` 更改监听端口。默认 CyberStream 上游来自其项目配置 `https://pioneer.fan:884/api/v1`，也可以在启动前用 `CYBERSTREAM_API_BASE` 指定其他实例的 API 根地址。
 
-Agent 先用 `search_tools` 搜索“最近入库”或“片名”，命中结果包含参数定义，必要时用 `describe_tool` 查看详情。调用 `call_tool` 的示例参数如下。省略 `keyword` 会按入库时间倒序返回最近影片。
+Agent 先用 `search_tools` 搜索“最近入库”或“片名”，单一命中可直接读取参数，多项命中只返回摘要。搜索 CyberStream 可列出八个分类，搜索分类名可浏览该分类的所有操作。用 `describe_tool` 查看详情。调用 `call_tool` 的示例参数如下。省略 `keyword` 会按入库时间倒序返回最近影片。
 
 ```json
 {"operation":"cyberstream.movies.search","arguments":{"keyword":"星际","page":1,"page_size":5}}
 ```
+
+上传本地字幕时，先查影片，再用 `cyberstream.movies.resources` 选中对应版本或集数的 **resource_id**。使用自己的保险柜 profile 运行以下命令，文件内容由客户端读取传输。要设为默认字幕，可加 `--set-default`。
+
+```powershell
+uv run --extra services agent-vault-client --profile muse upload-subtitle RESOURCE_ID "D:\Subtitles\影片.zh.srt"
+```
+
+其他 MCP 客户端可调用 `cyberstream.subtitles.upload`，传入 `resource_id`、`filename`、原始文件字节的 `content_base64` 和可选的 `set_default`。支持 SRT、ASS、SSA、VTT、SUB、SUP，单文件上限 20 MiB。传输时由程序编码，避免把文件内容写进对话。
 
 ### 启动管理台
 

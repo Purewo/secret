@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import getpass
 import hashlib
 import json
@@ -369,6 +370,10 @@ def build_parser() -> argparse.ArgumentParser:
     configure.add_argument("--base-url", required=True)
     configure.add_argument("--api-key-stdin", action="store_true", help="Read the API key from stdin.")
     sub.add_parser("status", help="Show sync client status without printing the API key.")
+    subtitle = sub.add_parser("upload-subtitle", help="Upload a local subtitle to a CyberStream resource through MCP.")
+    subtitle.add_argument("resource_id")
+    subtitle.add_argument("file", type=Path)
+    subtitle.add_argument("--set-default", action="store_true")
     sub.add_parser("pull", help="Pull permitted remote data into the local vault.")
     push = sub.add_parser("push-entry", help="Push one local entry to the remote vault.")
     push.add_argument("entry_id")
@@ -429,6 +434,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("Sync client configured.")
         elif args.command == "status":
             print(json.dumps(client.status(), ensure_ascii=False, indent=2))
+        elif args.command == "upload-subtitle":
+            try:
+                from .subtitle_client import upload
+            except ImportError as exc:
+                raise SyncClientError("Install the services extra to use MCP.") from exc
+            url = client._config_required()["base_url"].rstrip("/") + "/mcp"
+            result = asyncio.run(upload(url, client._api_key(), args.resource_id, args.file, args.set_default))
+            print(json.dumps(result, ensure_ascii=False))
         elif args.command == "pull":
             print(json.dumps(client.pull(), ensure_ascii=False, indent=2))
         elif args.command == "push-entry":
