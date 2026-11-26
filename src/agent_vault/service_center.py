@@ -14,12 +14,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
-from .api_keys import CYBERSTREAM_MOVIE_SEARCH as MOVIES, ApiKeyStore
+from .api_keys import CYBERSTREAM_MOVIE_SEARCH as MOVIES, CYBERSTREAM_SERVICE, ApiKeyStore
 
 DESCRIPTION = "按片名搜索 CyberStream 片库，或查看最近入库的影视，结果按入库时间倒序。"
 TERMS = ("cyberstream", "movies", "movie", "film", "recent", "search", "library",
          "片库", "影片", "电影", "影视", "剧集", "最近", "入库", "搜索", "片名")
-grants: ContextVar[tuple[str, ...]] = ContextVar("service_operations", default=())
+grants: ContextVar[tuple[str, ...]] = ContextVar("service_ids", default=())
 
 
 class MovieQuery(BaseModel):
@@ -30,7 +30,7 @@ class MovieQuery(BaseModel):
 
 
 def describe_movies():
-    return {"operation": MOVIES, "description": DESCRIPTION, "inputSchema": MovieQuery.model_json_schema()}
+    return {"service": CYBERSTREAM_SERVICE, "operation": MOVIES, "description": DESCRIPTION, "inputSchema": MovieQuery.model_json_schema()}
 
 
 class CyberStream:
@@ -72,21 +72,21 @@ def build_app(keys: ApiKeyStore, upstream: CyberStream):
     def search_tools(query: str = "") -> list[dict]:
         """按需求查找已授权操作并读取参数。空查询列出可用操作。"""
         words = query.strip().lower()
-        if MOVIES in grants.get() and (not words or any(term in words for term in TERMS)):
+        if CYBERSTREAM_SERVICE in grants.get() and (not words or any(term in words for term in TERMS)):
             return [describe_movies()]
         return []
 
     @server.tool()
     def describe_tool(operation: str) -> dict:
         """查看已授权操作的说明和参数。"""
-        if operation != MOVIES or MOVIES not in grants.get():
+        if operation != MOVIES or CYBERSTREAM_SERVICE not in grants.get():
             raise ValueError("操作不可用")
         return describe_movies()
 
     @server.tool()
     async def call_tool(operation: str, arguments: dict) -> dict:
         """按操作标识和已公布的参数调用服务。"""
-        if operation != MOVIES or MOVIES not in grants.get():
+        if operation != MOVIES or CYBERSTREAM_SERVICE not in grants.get():
             raise ValueError("操作不可用")
         try:
             query = MovieQuery.model_validate(arguments)
@@ -106,7 +106,7 @@ def build_app(keys: ApiKeyStore, upstream: CyberStream):
         if key is None:
             error = JSONResponse({"error": "API Key 无效或已撤销"}, 401, headers={"WWW-Authenticate": "Bearer"})
             return await error(scope, receive, send)
-        marker = grants.set(tuple(key["permissions"].get("service_operations", [])))
+        marker = grants.set(tuple(key["permissions"].get("service_ids", [])))
         try:
             await transport(scope, receive, send)
         finally:

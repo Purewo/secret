@@ -307,11 +307,11 @@
             <button id="serviceApiKeys" type="button" class="secondary-button">管理 API 密钥</button>
           </div>
           <article class="service-card">
-            <h2>CyberStream 片库查询</h2>
+            <h2>CyberStream</h2>
             <p>按片名搜索影片，或查看最近入库的影片。</p>
             <dl>
               <dt>服务操作</dt><dd><code>cyberstream.movies.search</code></dd>
-              <dt>默认本机 MCP 地址</dt><dd><code>http://127.0.0.1:2006/mcp</code></dd>
+              <dt id="serviceEndpointLabel">MCP 地址</dt><dd><code id="serviceEndpoint"></code></dd>
             </dl>
           </article>
         </div>
@@ -347,7 +347,7 @@
           </div>
           <div id="personalApiPanel" role="tabpanel" aria-labelledby="personalApiTab" hidden>
             <div class="personal-panel-head"><div><span class="section-kicker">TRUSTED AGENTS</span><h2>API 密钥</h2><p>给受信任的 Agent 一把可撤销的访问钥匙。</p></div><button class="secondary-button" data-open-api-key><span>＋</span> 新建 API Key</button></div>
-            <div class="api-key-hero"><div class="api-key-hero__icon" aria-hidden="true">⌁</div><div><strong>当前默认：无权限</strong><p>创建后可分别授权保险柜、Skill、Agent 备份和服务操作。</p></div><span class="api-key-hero__badge">LOCKED</span></div>
+            <div class="api-key-hero"><div class="api-key-hero__icon" aria-hidden="true">⌁</div><div><strong>当前默认：无权限</strong><p>创建后可分别授权保险柜、Skill、Agent 备份和服务。</p></div><span class="api-key-hero__badge">LOCKED</span></div>
             <div id="apiKeyList" class="api-key-list"></div>
           </div>
         </div>
@@ -676,10 +676,10 @@
           </section>
           <section class="permission-section" data-permission-section="service">
             <button class="permission-section__toggle" type="button" aria-expanded="false" aria-controls="permissionServiceBody">
-              <span class="permission-section__number">05</span><span class="permission-section__heading"><strong>服务中心</strong><small>允许此 Key 调用的服务操作</small></span><span class="permission-section__arrow" aria-hidden="true">⌄</span>
+              <span class="permission-section__number">05</span><span class="permission-section__heading"><strong>服务中心</strong><small>按服务授权访问</small></span><span class="permission-section__arrow" aria-hidden="true">⌄</span>
             </button>
             <div id="permissionServiceBody" class="permission-section__body" hidden>
-              <label class="permission-delete"><input id="apiPermissionMovieSearch" type="checkbox" value="cyberstream.movies.search"><span><strong>片库查询</strong><small>在 CyberStream 中搜索影片</small></span></label>
+              <label class="permission-delete"><input id="apiPermissionCyberStream" type="checkbox" value="cyberstream"><span><strong>CyberStream</strong><small>允许调用该服务的全部操作，包括后续新增的操作。当前支持片库查询。</small></span></label>
             </div>
           </section>
         </div>

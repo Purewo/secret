@@ -737,7 +737,7 @@ function permissionLabel(permissions) {
     (permissions?.backup_delete ?? permissions?.memory_delete) && "删除",
   ].filter(Boolean);
   const memory = memoryCapabilities.length ? ` · Agent 备份 ${memoryCapabilities.join(" + ")}` : "";
-  const service = permissions?.service_operations?.includes("cyberstream.movies.search") ? " · 片库查询" : "";
+  const service = permissions?.service_ids?.includes("cyberstream") ? " · CyberStream" : "";
   return content + skills + uploads + memory + service;
 }
 
@@ -776,7 +776,7 @@ function updatePermissionSummary() {
   if (document.querySelector("#apiPermissionMemoryUpload")?.checked) memory.push("上传");
   if (document.querySelector("#apiPermissionMemoryDelete")?.checked) memory.push("删除");
   document.querySelector("#permissionMemorySummary").textContent = memory.length ? memory.join(" · ") : "未开放";
-  document.querySelector("#permissionServiceSummary").textContent = document.querySelector("#apiPermissionMovieSearch").checked ? "片库查询" : "未开放";
+  document.querySelector("#permissionServiceSummary").textContent = document.querySelector("#apiPermissionCyberStream").checked ? "CyberStream" : "未开放";
 }
 
 function openApiKeyPermissionDialog(record) {
@@ -799,8 +799,8 @@ function openApiKeyPermissionDialog(record) {
     categoryList.append(label);
   });
   document.querySelector("#apiPermissionDelete").checked = Boolean(permissions.delete);
-  const movieSearch = document.querySelector("#apiPermissionMovieSearch");
-  movieSearch.checked = (permissions.service_operations || []).includes(movieSearch.value);
+  const cyberstream = document.querySelector("#apiPermissionCyberStream");
+  cyberstream.checked = (permissions.service_ids || []).includes(cyberstream.value);
   document.querySelector("#apiPermissionMemoryRead").checked = Boolean(permissions.backup_read ?? permissions.memory_read);
   document.querySelector("#apiPermissionMemoryUpload").checked = Boolean(permissions.backup_upload ?? permissions.memory_upload);
   document.querySelector("#apiPermissionMemoryDelete").checked = Boolean(permissions.backup_delete ?? permissions.memory_delete);
@@ -1776,6 +1776,11 @@ function populateEntrySelect(selectedId = "") {
 
 function navigate(section) {
   if (!labels[section]) return;
+  if (section === "services") {
+    const local = ["localhost", "[::1]"].includes(location.hostname) || /^127(?:\.\d+){3}$/.test(location.hostname);
+    document.querySelector("#serviceEndpointLabel").textContent = local ? "默认本机 MCP 地址" : "MCP 地址";
+    document.querySelector("#serviceEndpoint").textContent = local ? "http://127.0.0.1:2006/mcp" : new URL("/mcp", location.origin).href;
+  }
   if (state.section === "settings" && section !== "settings") resetPasswordForm();
   if (state.section === "secrets" && section !== "secrets" && state.snapshot) renderSecrets();
   state.section = section;
@@ -2402,7 +2407,7 @@ apiKeyPermissionForm.addEventListener("submit", async (event) => {
     categories,
     skill_categories: skillCategories,
     skill_upload_categories: skillUploadCategories,
-    service_operations: Array.from(apiKeyPermissionForm.querySelectorAll("#apiPermissionMovieSearch:checked"), (input) => input.value),
+    service_ids: Array.from(apiKeyPermissionForm.querySelectorAll("#apiPermissionCyberStream:checked"), (input) => input.value),
     read: level !== "none",
     add: level === "add",
     delete: document.querySelector("#apiPermissionDelete").checked,

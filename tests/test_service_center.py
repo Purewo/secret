@@ -52,7 +52,7 @@ def test_mcp_discovery_call_and_revocation(vault_home, fake_keyring):
                     call = {"operation": MOVIES, "arguments": {"keyword": "示例"}}
                     assert (await session.call_tool("call_tool", call)).isError
                     assert not (await session.call_tool("search_tools", {})).content
-                    keys.update_permissions(key["id"], {"service_operations": [MOVIES]})
+                    keys.update_permissions(key["id"], {"service_ids": ["cyberstream"]})
                     results = await session.call_tool("search_tools", {"query": "最近入库"})
                     assert MOVIES in results.content[0].text
                     detail = await session.call_tool("describe_tool", {"operation": MOVIES})

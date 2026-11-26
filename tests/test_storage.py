@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import os
+import sqlite3
 
 import pytest
 
@@ -202,7 +204,7 @@ def test_api_key_is_returned_once_and_only_hash_is_persisted(vault_home, fake_ke
     listed = store.list()
 
     assert created["api_key"].startswith("avk_")
-    assert created["permissions"] == {"categories": [], "read": False, "add": False, "delete": False, "skill_categories": [], "skill_upload_categories": [], "service_operations": []}
+    assert created["permissions"] == {"categories": [], "read": False, "add": False, "delete": False, "skill_categories": [], "skill_upload_categories": [], "service_ids": []}
     assert "api_key" not in listed[0]
     assert "key_hash" not in listed[0]
     assert listed[0]["status"] == "active"
@@ -224,6 +226,29 @@ def test_revoked_api_key_no_longer_authenticates(vault_home, fake_keyring) -> No
     assert store.authenticate(created["api_key"])["id"] == created["id"]
     store.delete(created["id"])
     assert store.list() == []
+
+
+@pytest.mark.parametrize(("saved", "expected"), [
+    ({"service_operations": ["cyberstream.movies.search"]}, ["cyberstream"]),
+    ({"service_operations": ["unknown"]}, []),
+    ({"service_operations": ["cyberstream.movies.search"], "service_ids": []}, []),
+    ({"service_ids": "cyberstream"}, []),
+    (["admin"], []),
+])
+def test_existing_service_grants_are_mapped_on_read_and_rewritten_on_save(
+    vault_home, fake_keyring, saved, expected
+):
+    store = ApiKeyStore(vault_home)
+    store.init()
+    key = store.create("legacy")
+    with sqlite3.connect(store.path) as db:
+        db.execute("UPDATE api_keys SET permissions = ? WHERE id = ?", (json.dumps(saved), key["id"]))
+    assert store.authenticate(key["api_key"])["permissions"]["service_ids"] == expected
+    store.update_permissions(key["id"], {})
+    with sqlite3.connect(store.path) as db:
+        updated = json.loads(db.execute("SELECT permissions FROM api_keys WHERE id = ?", (key["id"],)).fetchone()[0])
+    assert updated["service_ids"] == expected
+    assert "service_operations" not in updated
 
 
 def test_legacy_project_fields_are_mapped_to_entries(vault_home, fake_keyring) -> None:

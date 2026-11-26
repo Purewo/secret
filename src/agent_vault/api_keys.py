@@ -19,8 +19,23 @@ API_KEY_ID_PREFIX = "key_"
 API_KEY_DB_NAME = "api_keys.db"
 API_KEYRING_SERVICE = "agent-vault-api-keys"
 API_KEYRING_USERNAME = "api-key-data-key"
+CYBERSTREAM_SERVICE = "cyberstream"
 CYBERSTREAM_MOVIE_SEARCH = "cyberstream.movies.search"
-SERVICE_OPERATIONS = frozenset({CYBERSTREAM_MOVIE_SEARCH})
+SERVICE_IDS = frozenset({CYBERSTREAM_SERVICE})
+
+
+def _selected_services(permissions: dict) -> list[str]:
+    selected = permissions.get("service_ids")
+    if "service_ids" in permissions:
+        if not isinstance(selected, list) or any(
+            not isinstance(service, str) or service not in SERVICE_IDS for service in selected
+        ):
+            raise VaultError("服务权限必须是由已知服务标识组成的数组。")
+        return sorted(set(selected))
+    legacy = permissions.get("service_operations", [])
+    if not isinstance(legacy, list) or any(operation != CYBERSTREAM_MOVIE_SEARCH for operation in legacy):
+        raise VaultError("包含不支持的旧服务操作。")
+    return [CYBERSTREAM_SERVICE] if legacy else []
 
 
 class ApiKeyStore:
@@ -140,15 +155,11 @@ class ApiKeyStore:
                 raise VaultError("API key has been revoked.")
             previous = self._public(row)["permissions"]
             if "service_operations" in permissions:
-                operations = permissions["service_operations"]
-                if not isinstance(operations, list) or any(
-                    not isinstance(operation, str) or operation not in SERVICE_OPERATIONS
-                    for operation in operations
-                ):
-                    raise VaultError("服务操作必须是由受支持的操作名称组成的数组。")
-                normalized["service_operations"] = sorted(set(operations))
+                raise VaultError("服务权限已改为按服务授权，请刷新管理页面后重试。")
+            if "service_ids" in permissions:
+                normalized["service_ids"] = _selected_services(permissions)
             else:
-                normalized["service_operations"] = previous["service_operations"]
+                normalized["service_ids"] = previous["service_ids"]
             for operation in ("read", "upload", "delete"):
                 field, legacy = f"backup_{operation}", f"memory_{operation}"
                 if field in permissions and legacy in permissions and bool(permissions[field]) != bool(permissions[legacy]):
@@ -236,10 +247,11 @@ class ApiKeyStore:
             permissions = {}
         permissions.setdefault("skill_categories", [])
         permissions.setdefault("skill_upload_categories", [])
-        operations = permissions.get("service_operations", [])
-        permissions["service_operations"] = sorted(
-            operation for operation in SERVICE_OPERATIONS if isinstance(operations, list) and operation in operations
-        )
+        try:
+            permissions["service_ids"] = _selected_services(permissions)
+        except VaultError:
+            permissions["service_ids"] = []
+        permissions.pop("service_operations", None)
         return {
             "id": row["id"], "name": row["name"], "note": row["note"], "prefix": row["prefix"],
             "permissions": permissions, "created_at": row["created_at"], "updated_at": row["updated_at"],
