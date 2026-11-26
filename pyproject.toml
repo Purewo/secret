@@ -16,6 +16,13 @@ agent-vault = "agent_vault.cli:main"
 agent-vault-web = "agent_vault.web:main"
 agent-vault-client = "agent_vault.client:main"
 
+[project.optional-dependencies]
+services = [
+    "httpx>=0.27,<1",
+    "mcp>=1.12,<2",
+    "uvicorn>=0.30,<1",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=8.2.0",

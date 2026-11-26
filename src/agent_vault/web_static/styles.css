@@ -3695,6 +3695,21 @@ html:has(.api-key-permission-dialog[open]) {
   color: var(--ink);
 }
 
+.service-card {
+  max-width: 42rem;
+  padding: clamp(20px, 3vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--glass);
+  box-shadow: var(--shadow-soft);
+}
+
+.service-card h2 { margin: 0; font-family: var(--display); }
+.service-card p { color: var(--muted); }
+.service-card dl { margin: 24px 0 0; }
+.service-card dt { margin-top: 14px; font-weight: 700; }
+.service-card dd { margin: 5px 0 0; overflow-wrap: anywhere; }
+
 .permission-summary-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -126,6 +126,10 @@
           <span>Agent 备份</span>
           <b id="navMemoryCount">0</b>
         </button>
+        <button class="nav-item" data-section="services">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="7" height="8" rx="2"></rect><path d="M10 12h4m0 0V6h6m-6 6v6h6"></path></svg>
+          <span>服务中心</span>
+        </button>
         <button class="nav-item" data-section="settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 20a7.5 7.5 0 0 1 15 0"></path></svg>
           <span>个人中心</span>
@@ -297,6 +301,20 @@
           <div id="memoryBackupList" class="entry-grid entry-grid--all backup-agent-grid"></div>
         </div>
 
+        <div id="servicesSection" class="page-section">
+          <div class="page-title-row">
+            <div><h1>服务中心</h1><p>通过 MCP 为 Agent 开放已授权的服务。</p></div>
+            <button id="serviceApiKeys" type="button" class="secondary-button">管理 API 密钥</button>
+          </div>
+          <article class="service-card">
+            <h2>CyberStream 片库查询</h2>
+            <p>按片名搜索影片，或查看最近入库的影片。</p>
+            <dl>
+              <dt>服务操作</dt><dd><code>cyberstream.movies.search</code></dd>
+              <dt>默认本机 MCP 地址</dt><dd><code>http://127.0.0.1:2006/mcp</code></dd>
+            </dl>
+          </article>
+        </div>
         <div id="settingsSection" class="page-section">
           <div class="page-title-row">
             <div><span class="section-kicker">MY VAULT ACCOUNT</span><h1>个人中心</h1><p>管理登录安全与交给 Agent 的访问权限。</p></div>
@@ -329,7 +347,7 @@
           </div>
           <div id="personalApiPanel" role="tabpanel" aria-labelledby="personalApiTab" hidden>
             <div class="personal-panel-head"><div><span class="section-kicker">TRUSTED AGENTS</span><h2>API 密钥</h2><p>给受信任的 Agent 一把可撤销的访问钥匙。</p></div><button class="secondary-button" data-open-api-key><span>＋</span> 新建 API Key</button></div>
-            <div class="api-key-hero"><div class="api-key-hero__icon" aria-hidden="true">⌁</div><div><strong>当前默认：无权限</strong><p>创建后在“权限管理”中分别开放秘密内容、共享 Skill 分类和此 Key 的 Agent 备份空间。</p></div><span class="api-key-hero__badge">LOCKED</span></div>
+            <div class="api-key-hero"><div class="api-key-hero__icon" aria-hidden="true">⌁</div><div><strong>当前默认：无权限</strong><p>创建后可分别授权保险柜、Skill、Agent 备份和服务操作。</p></div><span class="api-key-hero__badge">LOCKED</span></div>
             <div id="apiKeyList" class="api-key-list"></div>
           </div>
         </div>
@@ -602,11 +620,12 @@
               <span class="permission-section__number">01</span><span class="permission-section__heading"><strong>通用</strong><small>授权预览与共通规则</small></span><span class="permission-section__arrow" aria-hidden="true">⌄</span>
             </button>
             <div id="permissionGeneralBody" class="permission-section__body">
-              <p class="permission-lead">正在配置 <strong id="permissionKeyName">remote-agent</strong>。保险柜与 Skill 的权限彼此独立，创建密钥时默认都不开放。</p>
+              <p class="permission-lead">正在配置 <strong id="permissionKeyName">remote-agent</strong>。各项权限独立授权。</p>
               <div class="permission-summary-grid">
                 <div><span>保险柜</span><strong id="permissionVaultSummary">未开放</strong></div>
                 <div><span>Skill</span><strong id="permissionSkillSummary">未开放</strong></div>
                 <div><span>Agent 备份空间</span><strong id="permissionMemorySummary">未开放</strong></div>
+                <div><span>服务中心</span><strong id="permissionServiceSummary">未开放</strong></div>
               </div>
               <p class="permission-general-rule">保存后，权限从下一次请求起生效。「全部分类」也包含未来新建的分类；新建分类和管理 API Key 仍由管理员操作。</p>
             </div>
@@ -653,6 +672,14 @@
                 <label class="permission-delete"><input id="apiPermissionMemoryUpload" type="checkbox"><span><strong>允许上传</strong><small>新建备份、修改信息或追加版本</small></span></label>
                 <label class="permission-delete"><input id="apiPermissionMemoryDelete" type="checkbox"><span><strong>允许删除</strong><small>删除备份及其全部版本</small></span></label>
               </div>
+            </div>
+          </section>
+          <section class="permission-section" data-permission-section="service">
+            <button class="permission-section__toggle" type="button" aria-expanded="false" aria-controls="permissionServiceBody">
+              <span class="permission-section__number">05</span><span class="permission-section__heading"><strong>服务中心</strong><small>允许此 Key 调用的服务操作</small></span><span class="permission-section__arrow" aria-hidden="true">⌄</span>
+            </button>
+            <div id="permissionServiceBody" class="permission-section__body" hidden>
+              <label class="permission-delete"><input id="apiPermissionMovieSearch" type="checkbox" value="cyberstream.movies.search"><span><strong>片库查询</strong><small>在 CyberStream 中搜索影片</small></span></label>
             </div>
           </section>
         </div>

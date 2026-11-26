@@ -615,7 +615,7 @@ def test_api_key_is_separate_and_bearer_can_use_content_api(vault_home, fake_key
         status, listed, _ = request_json(address, "GET", "/api/api-keys", cookie=cookie)
         assert status == 200
         assert raw_key not in json.dumps(listed)
-        assert listed["api_keys"][0]["permissions"] == {"categories": [], "read": False, "add": False, "delete": False, "skill_categories": [], "skill_upload_categories": []}
+        assert listed["api_keys"][0]["permissions"] == {"categories": [], "read": False, "add": False, "delete": False, "skill_categories": [], "skill_upload_categories": [], "service_operations": []}
 
         status, revealed, _ = request_json(
             address,
@@ -687,6 +687,27 @@ def test_api_key_is_separate_and_bearer_can_use_content_api(vault_home, fake_key
 
         assert raw_key.encode("utf-8") not in (vault_home / "vault.db").read_bytes()
         assert (vault_home / "ApiKeys" / "api_keys.db").exists()
+
+
+def test_service_permissions_survive_old_forms_until_explicitly_removed(vault_home, fake_keyring) -> None:
+    operation = "cyberstream.movies.search"
+    with running_web_server() as address:
+        cookie, csrf = login(address)
+        session = {"cookie": cookie, "csrf_token": csrf}
+        _, created, _ = request_json(address, "POST", "/api/api-keys", {"name": "movie search"}, **session)
+        key = created["api_key"]
+        path = f"/api/api-keys/{key['id']}/permissions"
+        status, _, _ = request_json(address, "POST", path, {"service_operations": [operation]}, **session)
+        assert status == 200
+        for invalid in (None, operation, ["*"], [operation, 9], [{}]):
+            status, _, _ = request_json(address, "POST", path, {"service_operations": invalid}, **session)
+            assert status == 400
+        status, updated, _ = request_json(address, "POST", path, {"skill_categories": []}, **session)
+        assert status == 200
+        assert updated["api_key"]["permissions"]["service_operations"] == [operation]
+        status, updated, _ = request_json(address, "POST", path, {"service_operations": []}, **session)
+        assert status == 200
+        assert updated["api_key"]["permissions"]["service_operations"] == []
 
 
 def test_api_key_category_scope_filters_snapshot_and_writes(vault_home, fake_keyring) -> None:

@@ -19,6 +19,8 @@ API_KEY_ID_PREFIX = "key_"
 API_KEY_DB_NAME = "api_keys.db"
 API_KEYRING_SERVICE = "agent-vault-api-keys"
 API_KEYRING_USERNAME = "api-key-data-key"
+CYBERSTREAM_MOVIE_SEARCH = "cyberstream.movies.search"
+SERVICE_OPERATIONS = frozenset({CYBERSTREAM_MOVIE_SEARCH})
 
 
 class ApiKeyStore:
@@ -136,17 +138,24 @@ class ApiKeyStore:
                 raise VaultError(f"API key '{key_id}' not found.")
             if row["revoked_at"] is not None:
                 raise VaultError("API key has been revoked.")
-            try:
-                previous = json.loads(row["permissions"])
-            except (TypeError, ValueError):
-                previous = {}
+            previous = self._public(row)["permissions"]
+            if "service_operations" in permissions:
+                operations = permissions["service_operations"]
+                if not isinstance(operations, list) or any(
+                    not isinstance(operation, str) or operation not in SERVICE_OPERATIONS
+                    for operation in operations
+                ):
+                    raise VaultError("服务操作必须是由受支持的操作名称组成的数组。")
+                normalized["service_operations"] = sorted(set(operations))
+            else:
+                normalized["service_operations"] = previous["service_operations"]
             for operation in ("read", "upload", "delete"):
                 field, legacy = f"backup_{operation}", f"memory_{operation}"
                 if field in permissions and legacy in permissions and bool(permissions[field]) != bool(permissions[legacy]):
                     raise VaultError("Agent 备份权限的新旧字段不能相互冲突。")
                 if field in permissions or legacy in permissions:
                     normalized[field] = normalized[legacy] = bool(permissions.get(field, permissions.get(legacy)))
-                elif isinstance(previous, dict) and (field in previous or legacy in previous):
+                elif field in previous or legacy in previous:
                     normalized[field] = normalized[legacy] = bool(previous.get(field, previous.get(legacy)))
             connection.execute("UPDATE api_keys SET permissions = ?, updated_at = ? WHERE id = ?", (json.dumps(normalized, separators=(",", ":")), utc_now(), key_id))
             return self._public(connection.execute("SELECT * FROM api_keys WHERE id = ?", (key_id,)).fetchone())
@@ -223,9 +232,14 @@ class ApiKeyStore:
             permissions = {"categories": [], "read": False, "add": False, "delete": False, "skill_categories": [], "skill_upload_categories": []}
         if permissions == ["admin"]:
             permissions = {"categories": ["__all__"], "read": True, "add": True, "delete": True, "skill_categories": [], "skill_upload_categories": []}
-        if isinstance(permissions, dict):
-            permissions.setdefault("skill_categories", [])
-            permissions.setdefault("skill_upload_categories", [])
+        if not isinstance(permissions, dict):
+            permissions = {}
+        permissions.setdefault("skill_categories", [])
+        permissions.setdefault("skill_upload_categories", [])
+        operations = permissions.get("service_operations", [])
+        permissions["service_operations"] = sorted(
+            operation for operation in SERVICE_OPERATIONS if isinstance(operations, list) and operation in operations
+        )
         return {
             "id": row["id"], "name": row["name"], "note": row["note"], "prefix": row["prefix"],
             "permissions": permissions, "created_at": row["created_at"], "updated_at": row["updated_at"],

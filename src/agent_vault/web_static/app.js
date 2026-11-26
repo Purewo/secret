@@ -43,6 +43,7 @@ const labels = {
   skills: "Skill 仓库",
   memory: "Agent 备份",
   settings: "个人中心",
+  services: "服务中心",
 };
 
 const loginView = document.querySelector("#loginView");
@@ -736,7 +737,8 @@ function permissionLabel(permissions) {
     (permissions?.backup_delete ?? permissions?.memory_delete) && "删除",
   ].filter(Boolean);
   const memory = memoryCapabilities.length ? ` · Agent 备份 ${memoryCapabilities.join(" + ")}` : "";
-  return content + skills + uploads + memory;
+  const service = permissions?.service_operations?.includes("cyberstream.movies.search") ? " · 片库查询" : "";
+  return content + skills + uploads + memory + service;
 }
 
 function showPermissionSection(name) {
@@ -774,6 +776,7 @@ function updatePermissionSummary() {
   if (document.querySelector("#apiPermissionMemoryUpload")?.checked) memory.push("上传");
   if (document.querySelector("#apiPermissionMemoryDelete")?.checked) memory.push("删除");
   document.querySelector("#permissionMemorySummary").textContent = memory.length ? memory.join(" · ") : "未开放";
+  document.querySelector("#permissionServiceSummary").textContent = document.querySelector("#apiPermissionMovieSearch").checked ? "片库查询" : "未开放";
 }
 
 function openApiKeyPermissionDialog(record) {
@@ -796,6 +799,8 @@ function openApiKeyPermissionDialog(record) {
     categoryList.append(label);
   });
   document.querySelector("#apiPermissionDelete").checked = Boolean(permissions.delete);
+  const movieSearch = document.querySelector("#apiPermissionMovieSearch");
+  movieSearch.checked = (permissions.service_operations || []).includes(movieSearch.value);
   document.querySelector("#apiPermissionMemoryRead").checked = Boolean(permissions.backup_read ?? permissions.memory_read);
   document.querySelector("#apiPermissionMemoryUpload").checked = Boolean(permissions.backup_upload ?? permissions.memory_upload);
   document.querySelector("#apiPermissionMemoryDelete").checked = Boolean(permissions.backup_delete ?? permissions.memory_delete);
@@ -2377,7 +2382,7 @@ apiKeyForm.addEventListener("submit", async (event) => {
     closeApiKeyDialog();
     await loadSnapshot();
     openApiKeyRevealDialog(payload.api_key);
-    toast("API Key 已创建", "它已独立存储，并拥有当前版本的管理员权限。 ");
+    toast("API Key 已创建", "可在权限管理中为它授权。");
   } catch (error) {
     showFormError(apiKeyForm, error.message);
   } finally {
@@ -2397,6 +2402,7 @@ apiKeyPermissionForm.addEventListener("submit", async (event) => {
     categories,
     skill_categories: skillCategories,
     skill_upload_categories: skillUploadCategories,
+    service_operations: Array.from(apiKeyPermissionForm.querySelectorAll("#apiPermissionMovieSearch:checked"), (input) => input.value),
     read: level !== "none",
     add: level === "add",
     delete: document.querySelector("#apiPermissionDelete").checked,
@@ -2790,6 +2796,11 @@ document.querySelectorAll("[data-section]").forEach((button) => {
     event.preventDefault();
     navigate(button.dataset.section);
   });
+});
+
+document.querySelector("#serviceApiKeys").addEventListener("click", () => {
+  navigate("settings");
+  setPersonalTab("apiKeys");
 });
 
 document.querySelectorAll("[data-personal-tab]").forEach((button) => {

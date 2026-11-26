@@ -1,0 +1,89 @@
+import asyncio
+import json
+import socket
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+pytest.importorskip("mcp", reason="requires the services extra")
+import httpx
+import uvicorn
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+
+from agent_vault.api_keys import ApiKeyStore
+from agent_vault.service_center import MOVIES, CyberStream, build_app
+
+
+def test_mcp_discovery_call_and_revocation(vault_home, fake_keyring):
+    requests = []
+
+    class Library(BaseHTTPRequestHandler):
+        def do_GET(self):
+            requests.append((urlsplit(self.path), self.headers.get("Authorization")))
+            movie = {"id": "123", "title": "Example", "poster_url": "private"}
+            body = json.dumps({"code": 200, "data": {
+                "items": [movie], "pagination": {"total_pages": 1}
+            }}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    upstream = ThreadingHTTPServer(("127.0.0.1", 0), Library)
+    threading.Thread(target=upstream.serve_forever, daemon=True).start()
+    keys = ApiKeyStore(vault_home)
+    keys.init()
+    key = keys.create("MCP test")
+    adapter = CyberStream(f"http://127.0.0.1:{upstream.server_port}/api/v1", "test-upstream")
+    server = uvicorn.Server(uvicorn.Config(build_app(keys, adapter), log_level="warning"))
+
+    async def exercise(url):
+        async with httpx.AsyncClient(headers={"Authorization": "Bearer " + key["api_key"]}) as client:
+            async with streamable_http_client(url, http_client=client) as (reader, writer, _):
+                async with ClientSession(reader, writer) as session:
+                    await session.initialize()
+                    tools = await session.list_tools()
+                    assert {t.name for t in tools.tools} == {"describe_tool", "search_tools", "call_tool"}
+                    call = {"operation": MOVIES, "arguments": {"keyword": "示例"}}
+                    assert (await session.call_tool("call_tool", call)).isError
+                    assert not (await session.call_tool("search_tools", {})).content
+                    keys.update_permissions(key["id"], {"service_operations": [MOVIES]})
+                    results = await session.call_tool("search_tools", {"query": "最近入库"})
+                    assert MOVIES in results.content[0].text
+                    detail = await session.call_tool("describe_tool", {"operation": MOVIES})
+                    assert "page_size" in detail.content[0].text
+                    invalid = dict(call, arguments={"url": "arbitrary"})
+                    assert (await session.call_tool("call_tool", invalid)).isError
+                    result = await session.call_tool("call_tool", call)
+                    assert not result.isError
+                    movie = json.loads(result.content[0].text)["items"][0]
+                    assert movie["title"] == "Example" and "poster_url" not in movie
+            keys.revoke(key["id"])
+            assert (await client.post(url, json={})).status_code == 401
+
+    try:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+            thread.start()
+            try:
+                for _ in range(200):
+                    if server.started:
+                        break
+                    time.sleep(0.025)
+                assert server.started
+                asyncio.run(exercise(f"http://127.0.0.1:{sock.getsockname()[1]}/mcp"))
+                [(path, auth)] = requests
+                assert path.path == "/api/v1/movies" and auth == "Bearer test-upstream"
+                assert parse_qs(path.query)["keyword"] == ["示例"]
+            finally:
+                server.should_exit = True
+                thread.join(5)
+    finally:
+        upstream.shutdown()
+        upstream.server_close()
