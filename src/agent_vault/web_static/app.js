@@ -1778,8 +1778,9 @@ function navigate(section) {
   if (!labels[section]) return;
   if (section === "services") {
     const local = ["localhost", "[::1]"].includes(location.hostname) || /^127(?:\.\d+){3}$/.test(location.hostname);
-    document.querySelector("#serviceEndpointLabel").textContent = local ? "默认本机 MCP 地址" : "MCP 地址";
-    document.querySelector("#serviceEndpoint").textContent = local ? "http://127.0.0.1:2006/mcp" : new URL("/mcp", location.origin).href;
+    const base = local ? "http://127.0.0.1:2006/mcp" : new URL("/mcp", location.origin).href;
+    document.querySelector("#serviceEndpoint").textContent = base + "/cyberstream";
+    document.querySelector("#centerEndpoint").textContent = base;
   }
   if (state.section === "settings" && section !== "settings") resetPasswordForm();
   if (state.section === "secrets" && section !== "secrets" && state.snapshot) renderSecrets();

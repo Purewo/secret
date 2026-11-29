@@ -25,7 +25,7 @@ uv run --extra services agent-vault run CYBERSTREAM_API_TOKEN -- python -m agent
 
 启用账号登录的 CyberStream 实例也可以使用 `uv run --extra services python -m agent_vault.service_center --vault-login`。服务中心使用保险柜中保存的 `CYBERSTREAM_BACKEND_USERNAME` 和 `CYBERSTREAM_BACKEND_PASSWORD` 建立并复用服务端会话。调用方只提交自己的保险柜 Key。
 
-云端 Agent 使用管理台同源的 HTTPS `/mcp` 地址，服务中心页面会显示完整地址。本机默认入口为 `http://127.0.0.1:2006/mcp`。传输方式为 Streamable HTTP，认证头为 `Authorization: Bearer <Servercenter API Key>`。部署时将公开的 `/mcp` 反向代理到本机监听地址，并将上游 Host 设为本机地址。可以用 `--port` 更改监听端口。默认 CyberStream 上游来自其项目配置 `https://pioneer.fan:884/api/v1`，也可以在启动前用 `CYBERSTREAM_API_BASE` 指定其他实例的 API 根地址。
+个人服务中心连接使用 `/mcp` 总入口，影视专用连接使用 `/mcp/cyberstream`。两者共用保险柜 Key；专用入口只允许调用该服务，缺少服务授权返回 HTTP 403。管理台显示两个完整地址。本机默认入口为 `http://127.0.0.1:2006/mcp`。传输方式为 Streamable HTTP，认证头为 `Authorization: Bearer <Servercenter API Key>`。部署时将 `/mcp` 及 `/mcp/` 下的子路径原样反向代理到本机监听地址，并将上游 Host 设为本机地址。可以用 `--port` 更改监听端口。默认 CyberStream 上游来自其项目配置 `https://pioneer.fan:884/api/v1`，也可以在启动前用 `CYBERSTREAM_API_BASE` 指定其他实例的 API 根地址。
 
 Agent 先用 `search_tools` 搜索“最近入库”或“片名”，单一命中可直接读取参数，多项命中只返回摘要。搜索 CyberStream 可列出八个分类，搜索分类名可浏览该分类的所有操作。用 `describe_tool` 查看详情。调用 `call_tool` 的示例参数如下。省略 `keyword` 会按入库时间倒序返回最近影片。
 

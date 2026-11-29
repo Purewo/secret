@@ -16,7 +16,7 @@ from pydantic import ValidationError
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
-from .api_keys import CYBERSTREAM_MOVIE_SEARCH as MOVIES, CYBERSTREAM_SERVICE, ApiKeyStore
+from .api_keys import CYBERSTREAM_MOVIE_SEARCH as MOVIES, CYBERSTREAM_SERVICE, SERVICE_IDS, ApiKeyStore
 from .cyberstream_catalog import MAX_SUBTITLE, OPS, Operation, discover
 from .storage import Vault, VaultError
 
@@ -144,7 +144,18 @@ def build_app(keys: ApiKeyStore, upstream: CyberStream):
         if key is None:
             error = JSONResponse({"error": "API Key 无效或已撤销"}, 401, headers={"WWW-Authenticate": "Bearer"})
             return await error(scope, receive, send)
-        marker = grants.set(tuple(key["permissions"].get("service_ids", [])))
+        allowed = tuple(key["permissions"].get("service_ids", []))
+        path = scope["path"].removesuffix("/")
+        if path != "/mcp":
+            service = path.removeprefix("/mcp/")
+            if not path.startswith("/mcp/") or service not in SERVICE_IDS:
+                return await JSONResponse({"error": "未知 MCP 服务"}, 404)(scope, receive, send)
+            if service not in allowed:
+                return await JSONResponse({"error": "此 Key 未获该服务授权"}, 403)(scope, receive, send)
+            allowed = (service,)
+        # Share the stateless SDK transport after resolving the public route and its grants.
+        scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
+        marker = grants.set(allowed)
         try:
             await transport(scope, receive, send)
         finally:

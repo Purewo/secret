@@ -34,7 +34,8 @@ def test_category_discovery_and_upload_schema():
         OPS[upload].model.model_validate(args)
 
 
-def test_mcp_discovery_call_and_revocation(vault_home, fake_keyring):
+@pytest.mark.parametrize("endpoint", ["/mcp", "/mcp/cyberstream"])
+def test_mcp_discovery_call_and_revocation(vault_home, fake_keyring, endpoint):
     requests = []
 
     class Library(BaseHTTPRequestHandler):
@@ -60,14 +61,20 @@ def test_mcp_discovery_call_and_revocation(vault_home, fake_keyring):
 
     async def exercise(url):
         async with httpx.AsyncClient(headers={"Authorization": "Bearer " + key["api_key"]}) as client:
+            assert (await client.post(url + "/unknown", json={})).status_code == 404
+            assert (await client.post(url + "/cyberstream", json={})).status_code == 403
+            if endpoint.endswith("/cyberstream"):
+                url += "/cyberstream"
+                keys.update_permissions(key["id"], {"service_ids": ["cyberstream"]})
             async with streamable_http_client(url, http_client=client) as (reader, writer, _):
                 async with ClientSession(reader, writer) as session:
                     await session.initialize()
                     tools = await session.list_tools()
                     assert {t.name for t in tools.tools} == {"describe_tool", "search_tools", "call_tool"}
                     call = {"operation": MOVIES, "arguments": {"keyword": "示例"}}
-                    assert (await session.call_tool("call_tool", call)).isError
-                    assert not (await session.call_tool("search_tools", {})).content
+                    if endpoint == "/mcp":
+                        assert (await session.call_tool("call_tool", call)).isError
+                        assert not (await session.call_tool("search_tools", {})).content
                     keys.update_permissions(key["id"], {"service_ids": ["cyberstream"]})
                     results = await session.call_tool("search_tools", {"query": "最近入库"})
                     assert MOVIES in results.content[0].text
