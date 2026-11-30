@@ -1,9 +1,10 @@
 """Curated CyberStream operations. Routes and verbs are fixed by the catalog."""
 from dataclasses import dataclass
+from pathlib import PureWindowsPath
 from string import Formatter
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, create_model
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, create_model
 
 SERVICE = "cyberstream"
 MAX_SUBTITLE = 20 * 1024 * 1024
@@ -20,6 +21,17 @@ RESOURCE = "/resources/{resource_id}"
 SUB = RESOURCE + "/subtitles"
 PATH_TYPES = dict(movie_id=Uuid, resource_id=Uuid, library_id=Positive, source_id=Positive,
                   job_id=Identifier, subtitle_id=Identifier)
+
+
+def validate_scan_directory(value: str) -> str:
+    path = PureWindowsPath(value.strip())
+    if not path.parts or path.anchor or ".." in path.parts or "\x00" in value:
+        raise ValueError("root_path 必须是存储源内的相对子目录")
+    return value
+
+
+ScanDirectory = Annotated[str, AfterValidator(validate_scan_directory),
+                          Field(description="源根目录下的相对目录，例如「来自：云添加/湮灭」。省略时扫描整个存储源。")]
 CATEGORIES = {
     "catalog": "找片与看片单", "libraries": "资源库", "playback": "剧集与播放",
     "personal": "收藏与续看", "subtitles": "字幕", "external": "站外资源搜索",
@@ -95,7 +107,8 @@ OPS = {op.name: op for op in [
     operation("external", "external.detail", "查看站外搜索结果详情和版本", "/aggregator/detail", LINK),
     operation("external", "external.magnet", "获取站外结果磁力链接", "/aggregator/magnet", LINK),
     operation("tasks", "scan.library", "启动指定资源库的扫描", LIB+"/scan", method="POST"),
-    operation("tasks", "scan.source", "启动指定存储源的扫描", "/storage/sources/{source_id}/scan", method="POST"),
+    operation("tasks", "scan.source", "扫描指定目录，或扫描整个存储源", "/storage/sources/{source_id}/scan",
+              {"root_path": (ScanDirectory, None)}, method="POST"),
     operation("tasks", "scan.status", "查看扫描是否完成和扫描进度", "/scan"),
     operation("tasks", "jobs.list", "查看后台任务列表", "/jobs"),
     operation("tasks", "jobs.detail", "查询任务状态和进度", "/jobs/{job_id}"),

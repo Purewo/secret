@@ -34,6 +34,30 @@ def test_category_discovery_and_upload_schema():
         OPS[upload].model.model_validate(args)
 
 
+def test_source_scan_forwards_optional_directory(monkeypatch):
+    requests = []
+
+    async def capture(self, method, url, **options):
+        requests.append((method, url, options["json"]))
+        return httpx.Response(202, request=httpx.Request(method, url),
+                              json={"code": 200, "data": {"source_id": 7}})
+
+    monkeypatch.setattr(httpx.AsyncClient, "request", capture)
+    op = OPS["cyberstream.scan.source"]
+    schema = op.info(schema=True)["inputSchema"]
+    assert schema["required"] == ["source_id"]
+    assert schema["properties"]["root_path"]["type"] == "string"
+    adapter = CyberStream("https://library.example/api/v1", "test-token")
+    url = "https://library.example/api/v1/storage/sources/7/scan"
+    directory = "来自：云添加/湮灭"
+    for fields in ({"root_path": directory}, {}):
+        asyncio.run(adapter.invoke(op, {"source_id": 7, **fields}))
+    for invalid in ("../other", "/outside", " ", 12):
+        with pytest.raises(ValueError):
+            asyncio.run(adapter.invoke(op, {"source_id": 7, "root_path": invalid}))
+    assert requests == [("POST", url, {"root_path": directory}), ("POST", url, {})]
+
+
 @pytest.mark.parametrize("endpoint", ["/mcp", "/mcp/cyberstream"])
 def test_mcp_discovery_call_and_revocation(vault_home, fake_keyring, endpoint):
     requests = []
