@@ -539,6 +539,36 @@ def test_reveal_requires_csrf(vault_home, fake_keyring) -> None:
         assert "校验失败" in payload["error"]
 
 
+def test_entry_fields_batch_is_atomic_and_isolated(vault_home, fake_keyring) -> None:
+    with running_web_server() as address:
+        cookie, csrf = login(address)
+        session = {"cookie": cookie, "csrf_token": csrf}
+
+        def save(entry, *fields):
+            return request_json(address, "POST", "/api/entries/fields", {"entry": entry, "fields": fields}, **session)[:2]
+
+        def field(name, value):
+            return {"name": name, "value": value}
+
+        for entry in ("muse", "dot"):
+            assert request_json(address, "POST", "/api/entries", {"id": entry, "description": entry}, **session)[0] == 201
+        status, batch = save("muse", field("token", "sample-a"), field("host", "hostname"))
+        assert status == 201
+        a = batch["records"][0]["name"]
+        status, batch = save("dot", field("token", "sample-b"))
+        assert status == 201
+        b = batch["records"][0]["name"]
+        assert a != b
+        assert save("muse", field("fresh", "rollback"), field("TOKEN", "duplicate"))[0] == 400
+        vault = Vault()
+        assert {r["field_name"] for r in vault.get_entry("muse")["records"]} == {"token", "host"}
+        assert save("muse", {**field("token", "wrong"), "reference": b})[0] == 400
+        assert save("muse", {**field("token", "updated"), "reference": a})[0] == 201
+        assert vault.get_values([a, b]) == {a: "updated", b: "sample-b"}
+        assert request_json(address, "DELETE", f"/api/secrets/{a}", **session)[0] == 200
+        assert vault.get_values([b]) == {b: "sample-b"}
+
+
 def test_secret_value_cannot_be_empty(vault_home, fake_keyring) -> None:
     with running_web_server() as address:
         cookie, csrf_token = login(address)

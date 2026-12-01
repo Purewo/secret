@@ -431,6 +431,14 @@
           <div><h3>条目里的变量</h3></div>
           <button id="detailAddSecret" class="detail-add-button"><span>＋</span> 添加变量</button>
         </div>
+        <form id="detailFieldsForm" hidden autocomplete="off">
+          <div id="detailFieldRows"></div>
+          <p class="form-message" data-form-error role="alert"></p>
+          <div class="detail-variable__actions">
+            <button type="button" id="discardFields" class="ghost-button">取消</button>
+            <button type="submit" class="primary-button">保存字段</button>
+          </div>
+        </form>
         <div id="detailVariableList" class="detail-variable-list"></div>
       </div>
       <footer class="detail-foot">

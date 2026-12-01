@@ -233,7 +233,7 @@ function filteredEntries(includeCategory = true) {
   if (!query) return entries;
   return entries.filter((entry) => {
     const variableText = entry.variables
-      .map((record) => `${record.name} ${record.note || ""} ${(record.tags || []).join(" ")}`)
+      .map((record) => `${record.field_name || ""} ${record.name} ${record.note || ""} ${(record.tags || []).join(" ")}`)
       .join(" ");
     return `${entry.id} ${entry.description} ${(entry.tags || []).join(" ")} ${variableText}`
       .toLocaleLowerCase("zh-CN")
@@ -616,7 +616,7 @@ function renderSecrets() {
   const source = searching ? allSecrets() : state.snapshot.unassigned.map((record) => ({ ...record, entryLabel: "待整理", entryId: null }));
   const matches = source.filter((record) => {
     if (!searching) return true;
-    return `${record.name} ${record.note || ""} ${record.entryLabel} ${(record.tags || []).join(" ")}`
+    return `${record.field_name || ""} ${record.name} ${record.note || ""} ${record.entryLabel} ${(record.tags || []).join(" ")}`
       .toLocaleLowerCase("zh-CN")
       .includes(query);
   });
@@ -645,7 +645,7 @@ function renderSecrets() {
     const name = createElement("div", "secret-name");
     const icon = createElement("span", "secret-name__icon", "◆");
     const nameText = createElement("div");
-    const strong = createElement("strong", "", record.name);
+    const strong = createElement("strong", "", record.field_name || record.name);
     strong.title = record.name;
     const note = createElement("small", "", record.note || "没有公开备注");
     const inlineValue = createElement("code", "lookup-inline-value is-masked", "••••••••••••••••");
@@ -1977,12 +1977,12 @@ function openDetail(entryId) {
   tags.replaceChildren();
   appendTags(tags, entry.tags);
   renderDetailVariables(entry);
-  detailDialog.showModal();
+  if (!detailDialog.open) detailDialog.showModal();
 }
 
 function accountTemplateParts(entry) {
   const variables = entry.variables || [];
-  const find = (suffix) => variables.find((record) => record.name.endsWith(`_${suffix}`));
+  const find = (suffix) => variables.find((record) => !record.field_name && record.name.endsWith(`_${suffix}`));
   const account = find("account");
   const password = find("password");
   const twoFactor = find("2fa");
@@ -2118,10 +2118,13 @@ function renderDetailVariable(record, index, container) {
     const heading = createElement("div", "detail-variable__heading");
     const icon = createElement("span", "detail-variable__icon", "◆");
     const identity = createElement("div", "detail-variable__identity");
-    const name = createElement("strong", "", record.name);
+    const name = createElement("strong", "", record.field_name || record.name);
     name.title = record.name;
     const note = createElement("small", "", record.note || "没有公开备注");
     identity.append(name, note);
+    if (record.field_name && record.field_name !== record.name) {
+      identity.append(createElement("small", "", `脚本引用：${record.name}`));
+    }
     heading.append(icon, identity);
 
     const valueRow = createElement("div", "detail-value-row");
@@ -2137,6 +2140,21 @@ function renderDetailVariable(record, index, container) {
     copy.setAttribute("aria-label", `复制 ${record.name}`);
     copy.addEventListener("click", () => copySecretValue(record.name, copy));
     actions.append(reveal, copy);
+    const edit = createElement("button", "value-action", "修改");
+    edit.type = "button";
+    edit.addEventListener("click", () => addFieldRow(record));
+    const remove = createElement("button", "value-action", "删除");
+    remove.type = "button";
+    remove.addEventListener("click", async () => {
+      const entry = state.activeEntryId;
+      if (!confirm(`删除 ${entry} 中的 ${record.field_name || record.name}？`)) return;
+      try {
+        await api(`/api/secrets/${encodeURIComponent(record.name)}`, {method: "DELETE"});
+        await loadSnapshot();
+        if (state.activeEntryId === entry) openDetail(entry);
+      } catch (error) { toast("删除失败", error.message, "error"); }
+    });
+    actions.append(edit, remove);
     valueRow.append(value, actions);
 
     const foot = createElement("div", "detail-variable__foot");
@@ -2658,15 +2676,12 @@ secretForm.addEventListener("submit", async (event) => {
   setLoading(button, true);
   try {
     const variableName = secretForm.elements.name.value.trim();
-    await api("/api/secrets", {
+    const field = {name: variableName, value: secretForm.elements.value.value,
+      tags: normalizeTags(secretForm.elements.tags.value), note: secretForm.elements.note.value.trim()};
+    const entry = secretForm.elements.entry.value;
+    await api(entry ? "/api/entries/fields" : "/api/secrets", {
       method: "POST",
-      body: JSON.stringify({
-        name: variableName,
-        value: secretForm.elements.value.value,
-        entry: secretForm.elements.entry.value,
-        tags: normalizeTags(secretForm.elements.tags.value),
-        note: secretForm.elements.note.value.trim(),
-      }),
+      body: JSON.stringify(entry ? {entry, fields: [field]} : field),
     });
     closeDialog(secretDialog);
     await loadSnapshot();
@@ -2760,15 +2775,68 @@ detailDialog.addEventListener("click", (event) => {
 });
 
 detailDialog.addEventListener("close", () => {
+  resetFieldRows();
   state.activeEntryId = null;
   clearAccountPreviewTimer();
   document.querySelector("#detailVariableList").replaceChildren();
 });
 
-document.querySelector("#detailAddSecret").addEventListener("click", () => {
-  const entryId = state.activeEntryId;
-  closeDetail();
-  openSecretDialog(entryId || "");
+const detailFieldsForm = document.querySelector("#detailFieldsForm");
+const detailFieldRows = document.querySelector("#detailFieldRows");
+function resetFieldRows() {
+  detailFieldRows.replaceChildren();
+  detailFieldsForm.hidden = true;
+  clearFormError(detailFieldsForm);
+}
+function addFieldRow(record) {
+  if (detailFieldsForm.dataset.saving) return;
+  const row = document.createElement("fieldset");
+  row.className = "detail-field-row";
+  row.innerHTML = `<label class="field">字段名<input name="name" required maxlength="128" pattern="[A-Za-z_][A-Za-z0-9_]*" placeholder="例如 token"></label>
+    <label class="field">秘密值<textarea name="value" class="is-masked" required rows="2" spellcheck="false"></textarea></label>
+    <label class="field">公开备注<input name="note" maxlength="240"></label>
+    <label class="field">标签<input name="tags" placeholder="多个标签用逗号分隔"></label>
+    <button type="button" class="ghost-button">移除此行</button>`;
+  const name = row.querySelector('[name="name"]');
+  if (record) {
+    row.dataset.reference = record.name;
+    name.value = record.field_name || record.name;
+    name.readOnly = true;
+    row.querySelector('[name="note"]').value = record.note || "";
+    row.querySelector('[name="tags"]').value = (record.tags || []).join(", ");
+  }
+  row.querySelector("button").onclick = () => {
+    row.remove();
+    if (!detailFieldRows.children.length) resetFieldRows();
+  };
+  detailFieldsForm.hidden = false;
+  detailFieldRows.append(row);
+  (record ? row.querySelector("textarea") : name).focus();
+}
+document.querySelector("#detailAddSecret").addEventListener("click", () => addFieldRow());
+document.querySelector("#discardFields").addEventListener("click", resetFieldRows);
+detailFieldsForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (detailFieldsForm.dataset.saving || !detailFieldsForm.reportValidity()) return;
+  const entry = state.activeEntryId;
+  const rows = Array.from(detailFieldRows.children);
+  const fields = rows.map(row => ({
+    name: row.elements.namedItem("name").value.trim(), value: row.elements.namedItem("value").value,
+    note: row.elements.namedItem("note").value.trim(), tags: normalizeTags(row.elements.namedItem("tags").value),
+    reference: row.dataset.reference,
+  }));
+  detailFieldsForm.dataset.saving = "true";
+  rows.forEach(row => row.disabled = true);
+  try {
+    await api("/api/entries/fields", {method: "POST", body: JSON.stringify({entry, fields})});
+    if (state.activeEntryId === entry) resetFieldRows();
+    await loadSnapshot();
+    if (state.activeEntryId === entry) openDetail(entry);
+  } catch (error) { if (state.activeEntryId === entry) showFormError(detailFieldsForm, error.message); }
+  finally {
+    delete detailFieldsForm.dataset.saving;
+    rows.forEach(row => row.disabled = false);
+  }
 });
 
 document.querySelector("#detailEditEntry").addEventListener("click", () => {

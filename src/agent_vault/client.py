@@ -79,7 +79,8 @@ class SyncClient:
             self.vault.set_entry(entry["id"], entry.get("description", ""), tags=entry.get("tags", []), category=category)
             pulled_entries += 1
             for variable in entry.get("variables", []):
-                self.vault.set_secret(variable["name"], variable["value"], note=variable.get("note", ""), tags=variable.get("tags", []), entry=entry["id"])
+                self.vault.set_secret(variable["name"], variable["value"], note=variable.get("note", ""), tags=variable.get("tags", []),
+                                      entry=entry["id"], field_name=variable.get("field_name"), sync_owner=True)
                 pulled_records += 1
         for variable in payload.get("unassigned", []):
             self.vault.set_secret(variable["name"], variable["value"], note=variable.get("note", ""), tags=variable.get("tags", []), entry=None)
@@ -113,6 +114,7 @@ class SyncClient:
             variables.append(
                 {
                     "name": full_record["name"],
+                    **({"field_name": full_record["field_name"]} if "field_name" in full_record else {}),
                     "value": full_record["value"],
                     "note": full_record.get("note", ""),
                     "tags": full_record.get("tags", []),

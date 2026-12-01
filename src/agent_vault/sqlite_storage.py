@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import secrets
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -60,6 +61,11 @@ class SQLiteVault:
         note: str = "",
         tags: list[str] | None = None,
         entry: str | None = None,
+        field_name: str | None = None,
+        *,
+        require_owner: bool = False,
+        resolve_field: bool = False,
+        sync_owner: bool = False,
     ) -> dict[str, Any]:
         name = validate_name(name)
         if entry is not None:
@@ -68,6 +74,28 @@ class SQLiteVault:
             self._create_schema(connection)
             if entry is not None and connection.execute("SELECT 1 FROM entries WHERE id = ?", (entry,)).fetchone() is None:
                 raise VaultError(f"Entry '{entry}' not found. Run agent-vault entry set first.")
+            previous = connection.execute("SELECT * FROM records WHERE name = ?", (name,)).fetchone()
+            if resolve_field and entry and (not previous or previous["entry"] != entry):
+                match = connection.execute(
+                    "SELECT * FROM records WHERE entry=? AND COALESCE(field_name,name)=? COLLATE NOCASE", (entry, name)
+                ).fetchone()
+                if match:
+                    previous, name = match, match["name"]
+                elif connection.execute("SELECT 1 FROM records WHERE name=? COLLATE NOCASE", (name,)).fetchone():
+                    field_name = name
+                    name = self._new_reference(connection, entry, name)
+                    previous = None
+            if previous and not sync_owner and (require_owner or entry is not None) and previous["entry"] != entry:
+                raise VaultError("该变量引用属于其他条目，请使用条目内的添加变量功能。")
+            effective_entry = entry if entry is not None or sync_owner else (previous["entry"] if previous else None)
+            if field_name is not None and not isinstance(field_name, str):
+                raise VaultError("字段名必须是字符串。")
+            field_name = validate_name(field_name) if field_name is not None else (previous["field_name"] if previous else None)
+            if effective_entry and connection.execute(
+                "SELECT 1 FROM records WHERE entry=? AND COALESCE(field_name,name)=? COLLATE NOCASE AND name<>?",
+                (effective_entry, field_name or name, name),
+            ).fetchone():
+                raise VaultError("该条目内已有同名字段。")
             conflict = connection.execute(
                 "SELECT name FROM records WHERE lower(name) = lower(?) AND name <> ?", (name, name)
             ).fetchone()
@@ -76,23 +104,58 @@ class SQLiteVault:
                     f"A secret named '{conflict['name']}' already exists with different case. "
                     "Windows environment variables are case-insensitive."
                 )
-            previous = connection.execute("SELECT entry, created_at FROM records WHERE name = ?", (name,)).fetchone()
-            now = utc_now()
-            encrypted = self._encrypt(value)
-            effective_entry = entry if entry is not None else (previous["entry"] if previous else None)
-            created_at = previous["created_at"] if previous else now
-            connection.execute(
-                """
-                INSERT INTO records(name, encrypted_value, note, tags, entry, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(name) DO UPDATE SET
-                    encrypted_value=excluded.encrypted_value, note=excluded.note, tags=excluded.tags,
-                    entry=excluded.entry, updated_at=excluded.updated_at
-                """,
-                (name, encrypted, note, json.dumps(tags or [], ensure_ascii=False), effective_entry, created_at, now),
-            )
-            self._record_change(connection, "record", name, "upsert", effective_entry, self._category_for_entry(connection, effective_entry))
-            return self._public_record_from_row(connection.execute("SELECT * FROM records WHERE name = ?", (name,)).fetchone())
+            return self._write_record(connection, name, value, note, tags, effective_entry, field_name)
+
+    def _write_record(self, connection, name, value, note, tags, entry, field_name):
+        now = utc_now()
+        connection.execute(
+            """
+            INSERT INTO records(name, encrypted_value, note, tags, entry, created_at, updated_at, field_name)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(name) DO UPDATE SET
+                encrypted_value=excluded.encrypted_value, note=excluded.note, tags=excluded.tags,
+                entry=excluded.entry, updated_at=excluded.updated_at, field_name=excluded.field_name
+            """,
+            (name, self._encrypt(value), note, json.dumps(tags or [], ensure_ascii=False), entry, now, now, field_name),
+        )
+        self._record_change(connection, "record", name, "upsert", entry, self._category_for_entry(connection, entry))
+        return self._public_record_from_row(connection.execute("SELECT * FROM records WHERE name = ?", (name,)).fetchone())
+
+    @staticmethod
+    def _new_reference(connection, entry, label):
+        prefix = entry.replace("-", "_") + "_" + label
+        ref = prefix[:128]
+        while connection.execute("SELECT 1 FROM records WHERE name=? COLLATE NOCASE", (ref,)).fetchone():
+            ref = prefix[:111] + "_" + secrets.token_hex(8)
+        return ref
+
+    def save_entry_fields(self, entry, fields):
+        validate_entry_id(entry)
+        with self._lock(), self._connect() as connection:
+            self._create_schema(connection)
+            if not connection.execute("SELECT 1 FROM entries WHERE id=?", (entry,)).fetchone():
+                raise VaultError("条目不存在。")
+            saved = []
+            seen = set()
+            for field in fields:
+                label = validate_name(field["name"])
+                if label.lower() in seen:
+                    raise VaultError(f"字段 {label} 在本次保存中重复。")
+                seen.add(label.lower())
+                existing = connection.execute(
+                    "SELECT name,field_name FROM records WHERE entry=? AND COALESCE(field_name,name)=? COLLATE NOCASE", (entry, label)
+                ).fetchone()
+                if field.get("reference"):
+                    if not existing or existing["name"] != field["reference"]:
+                        raise VaultError("字段已变更，请刷新条目。")
+                    saved.append(self._write_record(connection, existing["name"], field["value"], field["note"], field["tags"],
+                                                    entry, existing["field_name"]))
+                    continue
+                if existing:
+                    raise VaultError(f"本条目已有字段 {label}，请修改字段名。")
+                ref = self._new_reference(connection, entry, label)
+                saved.append(self._write_record(connection, ref, field["value"], field["note"], field["tags"], entry, label))
+            return saved
 
     def list_records(self) -> list[dict[str, Any]]:
         with self._lock(), self._connect() as connection:
@@ -273,7 +336,10 @@ class SQLiteVault:
             if missing:
                 raise VaultError(f"Secret not found: {', '.join(missing)}")
             now = utc_now()
-            connection.executemany("UPDATE records SET entry = ?, updated_at = ? WHERE name = ?", [(entry_id, now, name) for name in validated])
+            try:
+                connection.executemany("UPDATE records SET entry = ?, updated_at = ? WHERE name = ?", [(entry_id, now, name) for name in validated])
+            except sqlite3.IntegrityError as exc:
+                raise VaultError("目标条目中已有同名字段。") from exc
             category = self._category_for_entry(connection, entry_id)
             for name in validated:
                 self._record_change(connection, "record", name, "upsert", entry_id, category)
@@ -357,6 +423,9 @@ class SQLiteVault:
             CREATE INDEX IF NOT EXISTS idx_sync_changes_parent ON sync_changes(parent_id);
             """
         )
+        if "field_name" not in {row[1] for row in connection.execute("PRAGMA table_info(records)")}:
+            connection.execute("ALTER TABLE records ADD COLUMN field_name TEXT")
+        connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_entry_fields ON records(entry, COALESCE(field_name,name) COLLATE NOCASE)")
 
     @staticmethod
     def _record_change(
@@ -466,6 +535,8 @@ class SQLiteVault:
         result = {"name": row["name"], "note": row["note"], "tags": cls._json_tags(row["tags"]), "created_at": row["created_at"], "updated_at": row["updated_at"]}
         if row["entry"] is not None:
             result["entry"] = row["entry"]
+        if row["field_name"]:
+            result["field_name"] = row["field_name"]
         return result
 
     @classmethod

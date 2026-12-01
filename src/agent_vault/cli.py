@@ -92,7 +92,7 @@ def cmd_init(_args: argparse.Namespace) -> int:
 
 def cmd_set(args: argparse.Namespace) -> int:
     value = _read_secret(args.name, args.value_stdin)
-    record = Vault().set_secret(args.name, value, note=args.note, tags=args.tag, entry=args.entry)
+    record = Vault().set_secret(args.name, value, note=args.note, tags=args.tag, entry=args.entry, resolve_field=bool(args.entry))
     print(f"Saved {record['name']}.")
     return 0
 

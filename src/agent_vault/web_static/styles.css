@@ -5117,3 +5117,22 @@ html:has(.api-key-permission-dialog[open]) {
     transition-duration: 0.01ms !important;
   }
 }
+.detail-field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .75rem;
+  min-width: 0;
+  margin: .75rem 0;
+  padding: 1rem;
+  border: 1px solid #d9dfeb;
+  border-radius: .75rem;
+}
+.detail-field-row input, .detail-field-row textarea {
+  width: 100%;
+  padding: .6rem;
+  border: 1px solid #ccd3df;
+  border-radius: .4rem;
+  font: inherit;
+}
+.detail-field-row textarea { -webkit-text-security: disc; }
+#detailFieldsForm { margin-bottom: 1rem; }

@@ -623,6 +623,27 @@ class VaultWebHandler(BaseHTTPRequestHandler):
                 self._require_api_permission(principal, "read", self._record_category(record))
                 self._send_json(HTTPStatus.OK, {"name": record["name"], "value": record["value"]})
                 return
+            if path == "/api/entries/fields":
+                self._require_session_from_principal(principal)
+                payload = self._read_json()
+                entry = self._required_string(payload, "entry", max_length=80)
+                items = payload.get("fields")
+                if not isinstance(items, list) or not items:
+                    raise ApiError(HTTPStatus.BAD_REQUEST, "请至少添加一个字段。")
+                fields = []
+                for item in items:
+                    if not isinstance(item, dict):
+                        raise ApiError(HTTPStatus.BAD_REQUEST, "字段格式无效。")
+                    name = self._required_string(item, "name", max_length=128)
+                    value = item.get("value")
+                    if not isinstance(value, str) or not 0 < len(value) <= 128 * 1024:
+                        raise ApiError(HTTPStatus.BAD_REQUEST, "请填写有效的变量值。")
+                    fields.append({"name": name, "value": value, "reference": self._optional_string(item, "reference", max_length=128),
+                                   "tags": self._tags(item.get("tags")),
+                                   "note": self._optional_string(item, "note", max_length=240)})
+                records = self.server.vault.save_entry_fields(entry, fields)
+                self._send_json(HTTPStatus.CREATED, {"records": records})
+                return
             if path == "/api/secrets":
                 self._require_session_from_principal(principal)
                 payload = self._read_json()
@@ -636,7 +657,7 @@ class VaultWebHandler(BaseHTTPRequestHandler):
                 entry = self._optional_string(payload, "entry", max_length=80) or None
                 tags = self._tags(payload.get("tags"))
                 self._require_api_permission(principal, "add", self._entry_category(entry))
-                record = self.server.vault.set_secret(name, value, note=note, tags=tags, entry=entry)
+                record = self.server.vault.set_secret(name, value, note=note, tags=tags, entry=entry, require_owner=True, resolve_field=True)
                 self._send_json(HTTPStatus.CREATED, {"record": record})
                 return
             raise ApiError(HTTPStatus.NOT_FOUND, "接口不存在。")
@@ -821,6 +842,7 @@ class VaultWebHandler(BaseHTTPRequestHandler):
                 variables.append(
                     {
                         "name": full_record["name"],
+                        **({"field_name": full_record["field_name"]} if "field_name" in full_record else {}),
                         "value": full_record["value"],
                         "note": full_record.get("note", ""),
                         "tags": full_record.get("tags", []),
@@ -930,6 +952,7 @@ class VaultWebHandler(BaseHTTPRequestHandler):
                         note=variable.get("note", ""),
                         tags=variable.get("tags", []),
                         entry=entry_id,
+                        field_name=variable.get("field_name"),
                     )
                 updated_entry = self.server.vault.get_entry(entry_id)
                 results.append({"ok": True, "entry_id": entry_id, "updated_at": updated_entry["updated_at"], "revision": updated_entry.get("revision", 0)})
