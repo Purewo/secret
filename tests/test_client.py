@@ -31,3 +31,53 @@ def test_named_profile_keeps_agent_key_separate(vault_home, fake_keyring) -> Non
     assert codex.status()["base_url"] == "https://vault.example"
     assert fake_keyring[("agent-vault-sync-client", "remote-api-key")] == "avk_other"
     assert fake_keyring[("agent-vault-sync-client", "remote-api-key:codex")] == "avk_codex"
+
+
+def test_legacy_references_round_trip_without_moving_either_password(vault_home, fake_keyring, monkeypatch):
+    from agent_vault.client import SyncClient, SyncClientError
+    import pytest
+
+    c = SyncClient(vault_home, profile="fixture")
+    c.configure("https://example.test", "example-key")
+    v = c.vault
+    v.init()
+    for entry in ("a", "b"):
+        v.set_entry(entry, entry)
+    v.set_secret("password", "local-a", entry="a")
+    cfg = c._config_required()
+    cfg["reference_aliases"] = {
+        "a_password": {"local": "password", "entry": "a"},
+        "password": {"local": "b_password", "entry": "b"},
+    }
+    c._save_config(cfg)
+    payload = {"cursor": 2, "entries": [
+        {"id": "a", "description": "a", "revision": 1,
+         "variables": [{"name": "a_password", "field_name": "password", "value": "local-a"}]},
+        {"id": "b", "description": "b", "revision": 2,
+         "variables": [{"name": "password", "value": "remote-b"}]},
+    ]}
+    sent = []
+    def exchange(method, path, body=None):
+        if method == "GET":
+            return payload
+        sent.extend(body["variables"])
+        return {"results": [{"ok": True, "revision": 3}]}
+    monkeypatch.setattr(c, "_request", exchange)
+    c.pull()
+    assert v.get_values(["password", "b_password"]) == {"password": "local-a", "b_password": "remote-b"}
+    assert v.get_entry("a")["records"][0]["field_name"] == "password"
+    assert v.get_entry("b")["records"][0]["field_name"] == "password"
+    c.push_entry("a")
+    c.push_entry("b")
+    assert [(x["name"],x["field_name"],x["value"]) for x in sent] == [
+        ("a_password","password","local-a"), ("password","password","remote-b")]
+    payload.update(entries=[], deleted_records=[{"name":"password","entry":"b"}], cursor=4)
+    c.pull()
+    assert v.get_values(["password"]) == {"password":"local-a"}
+    assert [r["name"] for r in v.get_entry("b")["records"]] == []
+    payload.update(deleted_records=[{"name":"password","entry":"a"}], cursor=5)
+    with pytest.raises(SyncClientError):
+        c.pull()
+    assert c._config_required()["cursor"] == 4
+    c.configure("https://example.test", "rotated-example-key")
+    assert c._config_required()["reference_aliases"] == cfg["reference_aliases"]

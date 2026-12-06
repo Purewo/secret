@@ -102,6 +102,8 @@ agent-vault-client --profile codex pull
 
 默认 profile 与旧版客户端完全兼容；命名 profile 的配置在 `Client/profiles/PROFILE/sync.json`，密钥使用单独的系统 keyring 槽位。普通 `pull` 仍是主动操作，不会在后台自动覆盖本地数据。
 
+不同条目可以各有一个同名字段。少数历史保险柜在不同机器上已经把同一个全局脚本引用分给不同条目。核对双方的条目归属后，可以在本机相应 profile 的 `sync.json` 中保存引用对应关系，例如 `"reference_aliases": {"cloud_ref": {"entry": "account_a", "local": "existing_local_ref"}}`。这份配置仅含名称。该 profile 的拉取、推送和删除会使用这份对应关系，已有脚本继续用各自的引用。更换同一服务的 API Key 会保留映射。
+
 ## Skill 仓库
 
 Web 管理台的「Skill 仓库」页面可以新建分类并上传 Skill ZIP。每个 Skill 需要名称、简介和版本号；ZIP 的根目录或单一顶层目录必须包含非空 `SKILL.md`。同一个 Skill 可追加版本，旧版本保持可下载。服务端保存上传时间、下载次数、包大小、SHA-256 和运行环境提示；ZIP 上传上限为 25 MB，解压后上限为 100 MB。脚本文件会触发环境依赖提示，也可以在上传时手动指定。

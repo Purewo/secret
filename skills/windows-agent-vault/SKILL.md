@@ -16,7 +16,7 @@ Muse、Dot、OpenClaw 等 Agent 使用同一个服务中心入口 `https://pione
 
 若 MCP 返回 HTTP 401，检查当前 Agent 的保险柜 Key 配置。若能列出工具但搜不到 CyberStream，请管理员在「管理 API 密钥 → 服务中心」里为这枚 Key 勾选 CyberStream。
 
-本 Skill 随 Agent Vault 仓库提供。加密保险柜保存在仓库之外的用户 Agent Vault 数据目录中；操作系统凭据库可用时，数据密钥由该凭据库保管。
+本 Skill 随 Agent Vault / Servercenter 仓库提供。加密保险柜保存在仓库之外的用户 Agent Vault 数据目录中；操作系统凭据库可用时，数据密钥由该凭据库保管。
 
 在仓库检出目录中运行附带的封装脚本：
 
@@ -24,7 +24,16 @@ Muse、Dot、OpenClaw 等 Agent 使用同一个服务中心入口 `https://pione
 & "<repo>\skills\windows-agent-vault\scripts\agent-vault.ps1" entry list
 ```
 
-封装脚本根据自身位置定位仓库根目录，再通过 `uv` 调用本地 `agent-vault` 命令。
+安装到个人 Skill 目录后，使用本 Skill 自带的 `scripts/agent-vault.ps1`。安装器或维护者可将本机 Servercenter 检出的绝对路径写入脚本旁的 `vault-project.local`（单行 UTF-8，仅含路径）。在这台开发机上，通过同一个入口选择 Codex 云端配置：
+
+```powershell
+& "<Skill目录>\scripts\agent-vault.ps1" sync-client --profile codex status
+```
+
+## 条目字段与脚本引用
+
+字段名 `field_name` 在所属条目内唯一，两个条目可以各有一个 `password`。脚本注入用的是全局唯一的 `name`。同一条目内更新字段沿用已有引用。两端核对资料时同时检查条目、字段名和脚本引用。历史库中若相同脚本引用指向不同条目，先保留双方原引用并核对映射，再执行增量拉取。核对结果只展示元数据。
+
 
 ## 查找资源
 

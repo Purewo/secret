@@ -8,6 +8,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -16,7 +17,7 @@ from typing import Any, Sequence
 
 import keyring
 
-from .storage import Vault, VaultError, default_vault_home
+from .storage import Vault, VaultError, default_vault_home, validate_entry_id, validate_name
 
 CLIENT_DIR_NAME = "Client"
 CLIENT_CONFIG_NAME = "sync.json"
@@ -28,6 +29,34 @@ PROFILE_RE = re.compile(r"[A-Za-z0-9_-]{1,40}\Z")
 
 class SyncClientError(Exception):
     pass
+
+
+class ReferenceAliases:
+    """Profile-local translations for historical script references. Never store values."""
+
+    def __init__(self, config):
+        self.incoming = {}
+        self.outgoing = {}
+        for remote, match in config.get("reference_aliases", {}).items():
+            local = validate_name(match["local"])
+            owner = validate_entry_id(match["entry"])
+            remote = validate_name(remote)
+            if local.casefold() in self.outgoing or remote.casefold() in self.incoming:
+                raise SyncClientError("同步引用映射不唯一，请核对配置。")
+            self.incoming[remote.casefold()] = (local, owner)
+            self.outgoing[local.casefold()] = (remote, owner)
+
+    def translate(self, name, owner, *, to_local):
+        direct, reverse = (self.incoming, self.outgoing) if to_local else (self.outgoing, self.incoming)
+        key = name.casefold()
+        if key in direct:
+            target, bound_owner = direct[key]
+            if owner != bound_owner:
+                raise SyncClientError(f"脚本引用 {name} 的条目归属已改变，请重新核对映射。")
+            return target
+        if key in reverse:
+            raise SyncClientError(f"脚本引用 {name} 已被另一条映射使用，请先核对。")
+        return name
 
 
 class SyncClient:
@@ -48,8 +77,11 @@ class SyncClient:
             raise SyncClientError("Base URL must start with http:// or https://.")
         if not api_key.strip():
             raise SyncClientError("API key cannot be empty.")
-        self.home.mkdir(parents=True, exist_ok=True)
-        self.config_path.write_text(json.dumps({"base_url": base_url, "cursor": 0, "entry_revisions": {}}, ensure_ascii=False, indent=2), encoding="utf-8")
+        previous = self._config()
+        config = {"base_url": base_url, "cursor": 0, "entry_revisions": {}}
+        if previous.get("base_url") == base_url and previous.get("reference_aliases"):
+            config["reference_aliases"] = previous["reference_aliases"]
+        self._save_config(config)
         keyring.set_password(CLIENT_KEYRING_SERVICE, self.keyring_username, api_key.strip())
 
     def status(self) -> dict[str, Any]:
@@ -67,6 +99,7 @@ class SyncClient:
         cursor = config.get("cursor", "")
         query = f"?cursor={urllib.parse.quote(str(cursor))}" if cursor else ""
         payload = self._request("GET", f"/api/v1/sync/pull{query}")
+        aliases = ReferenceAliases(config)
         self.vault.init()
         for category in payload.get("categories", []):
             if category.get("id") == "__other__":
@@ -79,15 +112,25 @@ class SyncClient:
             self.vault.set_entry(entry["id"], entry.get("description", ""), tags=entry.get("tags", []), category=category)
             pulled_entries += 1
             for variable in entry.get("variables", []):
-                self.vault.set_secret(variable["name"], variable["value"], note=variable.get("note", ""), tags=variable.get("tags", []),
-                                      entry=entry["id"], field_name=variable.get("field_name"), sync_owner=True)
+                name = aliases.translate(variable["name"], entry["id"], to_local=True)
+                label = variable.get("field_name") or (variable["name"] if name != variable["name"] else None)
+                self.vault.set_secret(name, variable["value"], note=variable.get("note", ""), tags=variable.get("tags", []),
+                                      entry=entry["id"], field_name=label, sync_owner=name == variable["name"])
                 pulled_records += 1
         for variable in payload.get("unassigned", []):
-            self.vault.set_secret(variable["name"], variable["value"], note=variable.get("note", ""), tags=variable.get("tags", []), entry=None)
+            name = aliases.translate(variable["name"], None, to_local=True)
+            self.vault.set_secret(name, variable["value"], note=variable.get("note", ""), tags=variable.get("tags", []), entry=None)
             pulled_records += 1
+        present = {v["name"] for e in payload.get("entries", []) for v in e.get("variables", [])}
+        present.update(v["name"] for v in payload.get("unassigned", []))
         for tombstone in payload.get("deleted_records", []):
+            if tombstone["name"] in present:
+                continue
+            name = aliases.translate(tombstone["name"], tombstone.get("entry"), to_local=True)
             try:
-                self.vault.delete_secret(tombstone["name"])
+                if name != tombstone["name"] and self.vault.get_secret(name).get("entry") != tombstone.get("entry"):
+                    raise SyncClientError(f"本机引用 {name} 的归属已改变，已保留。")
+                self.vault.delete_secret(name)
             except VaultError:
                 pass
         revisions = config.setdefault("entry_revisions", {})
@@ -107,14 +150,17 @@ class SyncClient:
 
     def push_entry(self, entry_id: str) -> dict[str, Any]:
         config = self._config_required()
+        aliases = ReferenceAliases(config)
         local_entry = self.vault.get_entry(entry_id)
         variables = []
         for public_record in local_entry.get("records", []):
             full_record = self.vault.get_secret(public_record["name"])
+            name = aliases.translate(full_record["name"], entry_id, to_local=False)
+            label = full_record.get("field_name") or (full_record["name"] if name != full_record["name"] else None)
             variables.append(
                 {
-                    "name": full_record["name"],
-                    **({"field_name": full_record["field_name"]} if "field_name" in full_record else {}),
+                    "name": name,
+                    **({"field_name": label} if label else {}),
                     "value": full_record["value"],
                     "note": full_record.get("note", ""),
                     "tags": full_record.get("tags", []),
@@ -341,7 +387,15 @@ class SyncClient:
 
     def _save_config(self, config: dict[str, Any]) -> None:
         self.home.mkdir(parents=True, exist_ok=True)
-        self.config_path.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
+        fd, path = tempfile.mkstemp(prefix=".sync-", dir=self.home)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump(config, stream, ensure_ascii=False, indent=2)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(path, self.config_path)
+        finally:
+            Path(path).unlink(missing_ok=True)
 
     def _request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         config = self._config_required()
