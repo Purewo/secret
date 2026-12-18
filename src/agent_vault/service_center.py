@@ -11,16 +11,22 @@ from urllib.parse import urlsplit
 
 import httpx
 import uvicorn
+from mcp import types
 from mcp.server.fastmcp import FastMCP
 from pydantic import ValidationError
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
 from .api_keys import CYBERSTREAM_MOVIE_SEARCH as MOVIES, CYBERSTREAM_SERVICE, SERVICE_IDS, ApiKeyStore
-from .cyberstream_catalog import MAX_SUBTITLE, OPS, Operation, discover
+from .cyberstream_catalog import CATEGORIES, GENERIC_QUERIES, MAX_SUBTITLE, OPS, Operation, discover, ranked, relevance
+from .mcp_proxy import RemoteMcpError, RemoteServices
+from .mcp_services import McpServiceStore
 from .storage import Vault, VaultError
 
 grants: ContextVar[tuple[str, ...]] = ContextVar("service_ids", default=())
+# Mounted services this request may use, and the one whose own tools are exposed directly.
+mounts: ContextVar[dict[str, dict]] = ContextVar("mounted_services", default={})
+direct: ContextVar[dict | None] = ContextVar("direct_service", default=None)
 
 
 class CyberStream:
@@ -110,18 +116,70 @@ class CyberStream:
             raise ValueError("CyberStream 不可用或返回了未知的数据格式") from None
 
 
+def tool_info(service: dict, tool: types.Tool, schema=False) -> dict:
+    text = tool.description or tool.title or ""
+    item = {"service": service["id"], "operation": f"{service['id']}.{tool.name}",
+            "description": text if schema else text[:300]}
+    if schema:
+        item["inputSchema"] = tool.inputSchema
+    return item
+
+
+async def search_services(query: str, cyberstream: bool, services: dict[str, dict], remote: RemoteServices) -> list[dict]:
+    words = query.strip().lower()
+    if cyberstream and (words.startswith(CYBERSTREAM_SERVICE) or words in CATEGORIES or words in CATEGORIES.values()):
+        return discover(query)
+
+    async def listed(service):
+        try:
+            return service, await remote.tools(service), None
+        except RemoteMcpError as exc:
+            return service, [], str(exc)
+
+    selected = [service for service in services.values() if words in (service["id"], service["name"].lower())]
+    found = await asyncio.gather(*map(listed, selected or services.values()))
+    if selected:
+        return [item for service, tools, error in found for item in (
+            [{"service": service["id"], "name": service["name"], "error": error}] if error
+            else [tool_info(service, tool) for tool in tools])]
+    if words in GENERIC_QUERIES:
+        return (discover("") if cyberstream else []) + [
+            {"service": service["id"], "name": service["name"], **({"error": error} if error else {"count": len(tools)})}
+            for service, tools, error in found]
+    matches = [(score, op.info) for score, op in ranked(words)] if cyberstream else []
+    for service, tools, _ in found:
+        for tool in tools:
+            def info(schema=False, service=service, tool=tool):
+                return tool_info(service, tool, schema)
+            if words == f"{service['id']}.{tool.name}".lower():
+                return [info(True)]
+            label = f"{service['id']} {service['name']} {tool.name} {tool.title or ''} {tool.description or ''}".lower()
+            if score := relevance(words, label):
+                matches.append((score, info))
+    matches.sort(key=lambda match: -match[0])
+    return [info(len(matches) == 1) for _, info in matches[:5]]
+
+
 def build_app(keys: ApiKeyStore, upstream: CyberStream):
+    store = McpServiceStore(keys.home.parent)
+    store.init()
+    remote = RemoteServices(store)
     server = FastMCP("Servercenter", stateless_http=True, json_response=True,
                      max_request_body_size=4*((MAX_SUBTITLE+2)//3) + 65536)
 
     @server.tool()
-    def search_tools(query: str = "") -> list[dict]:
-        """空查询或 CyberStream 列出分类；输入分类浏览摘要，或用关键词查找操作。"""
-        return discover(query) if CYBERSTREAM_SERVICE in grants.get() else []
+    async def search_tools(query: str = "") -> list[dict]:
+        """空查询列出已授权服务；输入服务标识、服务名称或分类浏览操作，或用关键词查找操作。"""
+        return await search_services(query, CYBERSTREAM_SERVICE in grants.get(), mounts.get(), remote)
 
     @server.tool()
-    def describe_tool(operation: str) -> dict:
+    async def describe_tool(operation: str) -> dict:
         """读取单个已授权操作的说明和输入参数。"""
+        service_id, _, name = operation.partition(".")
+        if service := mounts.get().get(service_id):
+            for tool in await remote.tools(service):
+                if tool.name == name:
+                    return tool_info(service, tool, schema=True)
         if CYBERSTREAM_SERVICE not in grants.get() or operation not in OPS:
             raise ValueError("操作不可用")
         return OPS[operation].info(schema=True)
@@ -129,10 +187,32 @@ def build_app(keys: ApiKeyStore, upstream: CyberStream):
     @server.tool()
     async def call_tool(operation: str, arguments: dict) -> dict:
         """按操作标识和输入参数调用已授权服务。"""
+        service_id, _, name = operation.partition(".")
+        if (service := mounts.get().get(service_id)) and name:
+            return await remote.call(service, name, arguments)
         if CYBERSTREAM_SERVICE not in grants.get() or operation not in OPS:
             raise ValueError("操作不可用")
         return await upstream.invoke(OPS[operation], arguments)
 
+    # A mounted service's own endpoint exposes its native tools instead of the three above.
+    handlers = server._mcp_server.request_handlers
+    own_list, own_call = handlers[types.ListToolsRequest], handlers[types.CallToolRequest]
+
+    async def list_tools(request: types.ListToolsRequest):
+        if service := direct.get():
+            return types.ServerResult(types.ListToolsResult(tools=await remote.tools(service)))
+        return await own_list(request)
+
+    async def call_native_tool(request: types.CallToolRequest):
+        if service := direct.get():
+            try:
+                result = await remote.call(service, request.params.name, request.params.arguments)
+            except RemoteMcpError as exc:
+                result = types.CallToolResult(content=[types.TextContent(type="text", text=str(exc))], isError=True)
+            return types.ServerResult(result)
+        return await own_call(request)
+
+    handlers[types.ListToolsRequest], handlers[types.CallToolRequest] = list_tools, call_native_tool
     transport = server.streamable_http_app()
 
     async def app(scope, receive, send):
@@ -146,20 +226,25 @@ def build_app(keys: ApiKeyStore, upstream: CyberStream):
             return await error(scope, receive, send)
         allowed = tuple(key["permissions"].get("service_ids", []))
         path = scope["path"].removesuffix("/")
+        mounted = {record["id"]: record for record in await asyncio.to_thread(store.records)}
+        native = None
         if path != "/mcp":
             service = path.removeprefix("/mcp/")
-            if not path.startswith("/mcp/") or service not in SERVICE_IDS:
+            if not path.startswith("/mcp/") or service not in SERVICE_IDS | mounted.keys():
                 return await JSONResponse({"error": "未知 MCP 服务"}, 404)(scope, receive, send)
             if service not in allowed:
                 return await JSONResponse({"error": "此 Key 未获该服务授权"}, 403)(scope, receive, send)
             allowed = (service,)
+            native = mounted.get(service)
         # Share the stateless SDK transport after resolving the public route and its grants.
         scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
-        marker = grants.set(allowed)
+        markers = [(grants, grants.set(allowed)), (direct, direct.set(native)),
+                   (mounts, mounts.set({key: mounted[key] for key in allowed if key in mounted}))]
         try:
             await transport(scope, receive, send)
         finally:
-            grants.reset(marker)
+            for variable, marker in markers:
+                variable.reset(marker)
 
     return app
 

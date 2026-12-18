@@ -19,6 +19,7 @@ from typing import Any, Sequence
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from .api_keys import ApiKeyStore
+from .mcp_services import McpServiceStore, ServiceNotFound
 from .memory_store import MAX_PACKAGE_BYTES as MAX_MEMORY_BACKUP_BYTES, AgentBackupStore, BackupNotFound, PARTITIONS
 from .skill_store import MAX_PACKAGE_BYTES, SkillAccessError, SkillStore
 from .storage import Vault, VaultError, utc_now
@@ -168,6 +169,8 @@ class VaultWebServer(ThreadingHTTPServer):
         self.skills.init()
         self.agent_backups = AgentBackupStore(vault.home)
         self.agent_backups.init()
+        self.services = McpServiceStore(vault.home)
+        self.services.init()
         self.auth_store = WebAuthStore(vault.home, username, password)
         self.username = self.auth_store.username
         self.sessions: dict[str, WebSession] = {}
@@ -279,6 +282,10 @@ class VaultWebHandler(BaseHTTPRequestHandler):
             if path == "/api/api-keys":
                 self._require_admin_session()
                 self._send_json(HTTPStatus.OK, {"api_keys": self.server.api_keys.list()})
+                return
+            if path == "/api/services":
+                self._require_admin_session()
+                self._send_json(HTTPStatus.OK, {"services": self.server.services.list()})
                 return
             if path in ("/api/skills/categories", "/api/v1/skills/categories"):
                 allowed = self._skill_access(path)
@@ -460,6 +467,10 @@ class VaultWebHandler(BaseHTTPRequestHandler):
                         raise ApiError(HTTPStatus.BAD_REQUEST, "Agent 备份权限必须是布尔值。")
                 updated = self.server.api_keys.update_permissions(key_id, payload)
                 self._send_json(HTTPStatus.OK, {"api_key": updated})
+                return
+            if path == "/api/services" or path.startswith("/api/services/"):
+                self._require_session_from_principal(principal)
+                self._save_or_check_service(path)
                 return
             if path == "/api/skills/categories":
                 self._require_session_from_principal(principal)
@@ -688,6 +699,13 @@ class VaultWebHandler(BaseHTTPRequestHandler):
                     self.server.api_keys.delete(key_id)
                 self._send_json(HTTPStatus.OK, {"deleted": key_id})
                 return
+            if path.startswith("/api/services/"):
+                self._require_csrf(self._require_session_from_principal(principal))
+                service_id = path[len("/api/services/") :].strip("/")
+                self.server.services.delete(service_id)
+                self.server.api_keys.remove_service(service_id)
+                self._send_json(HTTPStatus.OK, {"deleted": service_id})
+                return
             if path.startswith("/api/secrets/"):
                 self._require_session_from_principal(principal)
                 name = path[len("/api/secrets/") :].strip("/")
@@ -742,6 +760,33 @@ class VaultWebHandler(BaseHTTPRequestHandler):
         except Exception as exc:
             print(f"web request failed: {type(exc).__name__}")
             self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "服务器暂时无法完成请求。"})
+
+    def _save_or_check_service(self, path: str) -> None:
+        services = self.server.services
+        service_id = path.removeprefix("/api/services").strip("/")
+        try:
+            if service_id.endswith("/check"):
+                try:
+                    from .mcp_proxy import RemoteMcpError, check_service
+                except ImportError:
+                    raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, "管理台未安装 services 依赖，无法检测 MCP 服务。") from None
+                try:
+                    tools = check_service(services, service_id.removesuffix("/check"))
+                except RemoteMcpError as exc:
+                    raise ApiError(HTTPStatus.BAD_GATEWAY, str(exc)) from None
+                self._send_json(HTTPStatus.OK, {"tools": tools})
+                return
+            payload = self._read_json()
+            name = self._required_string(payload, "name", max_length=80)
+            url = self._required_string(payload, "url", max_length=2048)
+            token = self._optional_string(payload, "token", max_length=8200) if "token" in payload else None
+            if service_id:
+                self._send_json(HTTPStatus.OK, {"service": services.update(service_id, name, url, token)})
+            else:
+                created = services.create(self._required_string(payload, "id", max_length=40), name, url, token or "")
+                self._send_json(HTTPStatus.CREATED, {"service": created})
+        except ServiceNotFound as exc:
+            raise ApiError(HTTPStatus.NOT_FOUND, str(exc)) from None
 
     def _handle_login(self) -> None:
         client_ip = self.client_address[0]

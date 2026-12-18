@@ -304,8 +304,9 @@
         <div id="servicesSection" class="page-section">
           <div class="page-title-row">
             <div><h1>服务中心</h1><p>通过 MCP 为 Agent 开放已授权的服务。</p></div>
-            <button id="serviceApiKeys" type="button" class="secondary-button">管理 API 密钥</button>
+            <div class="service-actions"><button id="serviceApiKeys" type="button" class="ghost-outline-button">管理 API 密钥</button><button id="serviceMount" type="button" class="secondary-button"><span>＋</span> 挂载 MCP 服务</button></div>
           </div>
+          <div class="service-grid">
           <article class="service-card">
             <h2>CyberStream</h2>
             <p>按分类发现操作。字幕支持搜索、绑定和上传本地文件。</p>
@@ -315,6 +316,8 @@
               <dt>服务中心总入口</dt><dd><code id="centerEndpoint"></code></dd>
             </dl>
           </article>
+          <div id="mountedServices" class="service-grid__mounted"></div>
+          </div>
         </div>
         <div id="settingsSection" class="page-section">
           <div class="page-title-row">
@@ -582,6 +585,21 @@
     </article>
   </dialog>
 
+  <dialog id="serviceDialog" class="modal" aria-labelledby="serviceDialogTitle">
+    <form id="serviceForm" method="dialog" novalidate autocomplete="off">
+      <div class="modal-head"><div class="modal-icon modal-icon--mint">⇄</div><div><span>REMOTE MCP</span><h2 id="serviceDialogTitle">挂载 MCP 服务</h2></div><button type="button" class="icon-button" data-close-service aria-label="关闭">×</button></div>
+      <div class="modal-body">
+        <label class="field"><span>服务名称 <b>必填</b></span><span class="input-wrap"><input name="name" autocomplete="off" placeholder="例如 MuseCenter" maxlength="80" required></span></label>
+        <label class="field"><span>服务标识 <b>必填</b></span><span class="input-wrap"><input name="id" autocomplete="off" placeholder="例如 musecenter" pattern="[a-z][a-z0-9_\-]{0,39}" title="以小写字母开头，只含小写字母、数字、- 或 _" maxlength="40" required></span><small>用于专用入口 /mcp/标识 和操作名前缀，创建后不能修改</small></label>
+        <label class="field"><span>MCP 地址 <b>必填</b></span><span class="input-wrap"><input name="url" type="url" autocomplete="off" placeholder="https://example.com/mcp" maxlength="2048" required></span><small>Streamable HTTP 协议。公网地址须用 HTTPS，本机和内网 IP 可用 HTTP</small></label>
+        <label class="field"><span>Bearer Token</span><span class="input-wrap"><input name="token" type="password" autocomplete="new-password" maxlength="8200"></span><small id="serviceTokenHint"></small></label>
+        <label id="serviceClearToken" class="permission-delete" hidden><input name="clear_token" type="checkbox"><span><strong>清除已保存的 Token</strong><small>上游不需要认证时使用</small></span></label>
+        <p class="form-message" data-form-error role="alert"></p>
+      </div>
+      <div class="modal-foot"><button type="button" class="ghost-button" data-close-service>取消</button><button class="primary-button" type="submit">保存并检测</button></div>
+    </form>
+  </dialog>
+
   <dialog id="apiKeyDialog" class="modal api-key-dialog">
     <form id="apiKeyForm" method="dialog" novalidate autocomplete="off">
       <div class="modal-head">
@@ -689,6 +707,7 @@
             </button>
             <div id="permissionServiceBody" class="permission-section__body" hidden>
               <label class="permission-delete"><input id="apiPermissionCyberStream" type="checkbox" value="cyberstream"><span><strong>CyberStream</strong><small>允许调用该服务的全部操作，包括字幕上传、资料修改和后续新增的操作。</small></span></label>
+              <div id="apiPermissionServices"></div>
             </div>
           </section>
         </div>

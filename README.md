@@ -41,6 +41,22 @@ uv run --extra services agent-vault-client --profile muse upload-subtitle RESOUR
 
 其他 MCP 客户端可调用 `cyberstream.subtitles.upload`，传入 `resource_id`、`filename`、原始文件字节的 `content_base64` 和可选的 `set_default`。支持 SRT、ASS、SSA、VTT、SUB、SUP，单文件上限 20 MiB。传输时由程序编码，避免把文件内容写进对话。
 
+### 挂载远程 MCP 服务
+
+任何支持 Streamable HTTP 的 MCP 服务都可以挂载，无需修改代码：
+
+1. 在“服务中心”点击“挂载 MCP 服务”，填写名称、服务标识、MCP 地址和 Bearer Token。保存后会立即连接并列出发现的工具。
+2. 在 API 密钥的“权限 → 服务中心”中勾选该服务。新挂载的服务默认不对任何 Key 开放，勾选后可调用其全部工具，包括上游以后新增的工具。
+
+Agent 有两种使用方式，认证都用自己的保险柜 Key：
+
+- 总入口 `/mcp`：与 CyberStream 一起用 `search_tools`、`describe_tool`、`call_tool` 查找和调用，操作名为 `服务标识.工具名`。
+- 专用入口 `/mcp/服务标识`：`tools/list` 直接返回上游的原生工具。
+
+Token 用保险柜数据密钥加密，存放在数据目录的 `Services/services.db`，不进入保险柜条目，也不参与客户端同步；管理接口只返回是否已设置。公网地址须使用 HTTPS，本机和内网 IP 可用 HTTP。工具列表缓存 60 秒。删除服务会同时移除各 Key 对它的授权。
+
+当前只转发工具，不转发 MCP 的 resources、prompts 和进度通知。每次调用使用独立的上游会话，超时为 120 秒，失败不自动重试；依赖跨调用会话状态的服务不适用。
+
 ### 启动管理台
 
 启动只监听本机的 Web 管理台：

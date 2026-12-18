@@ -3709,6 +3709,13 @@ html:has(.api-key-permission-dialog[open]) {
 .service-card dl { margin: 24px 0 0; }
 .service-card dt { margin-top: 14px; font-weight: 700; }
 .service-card dd { margin: 5px 0 0; overflow-wrap: anywhere; }
+.service-card .service-actions { margin-top: 24px; }
+.service-card .service-card__error { color: #b5493a; }
+.service-grid, .service-grid__mounted { display: grid; gap: 20px; }
+.service-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.service-tools { margin: 10px 0 0; padding-left: 18px; }
+.service-tools li { margin-top: 8px; }
+.service-tools span { display: block; color: var(--muted); font-size: 12px; }
 
 .permission-summary-grid {
   display: grid;

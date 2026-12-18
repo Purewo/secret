@@ -12,6 +12,7 @@ import keyring
 from cryptography.fernet import Fernet, InvalidToken
 from filelock import FileLock
 
+from .mcp_services import BUILTIN_SERVICE_IDS as SERVICE_IDS, SERVICE_ID_RE, McpServiceStore
 from .storage import VaultError, default_vault_home, _is_windows, utc_now
 
 API_KEY_PREFIX = "avk_"
@@ -21,14 +22,15 @@ API_KEYRING_SERVICE = "agent-vault-api-keys"
 API_KEYRING_USERNAME = "api-key-data-key"
 CYBERSTREAM_SERVICE = "cyberstream"
 CYBERSTREAM_MOVIE_SEARCH = "cyberstream.movies.search"
-SERVICE_IDS = frozenset({CYBERSTREAM_SERVICE})
 
 
-def _selected_services(permissions: dict) -> list[str]:
+def _selected_services(permissions: dict, known: set[str] | None = None) -> list[str]:
+    """Check new grants against known services; stored grants only need valid identifiers."""
     selected = permissions.get("service_ids")
     if "service_ids" in permissions:
         if not isinstance(selected, list) or any(
-            not isinstance(service, str) or service not in SERVICE_IDS for service in selected
+            not isinstance(service, str) or not SERVICE_ID_RE.match(service)
+            or (known is not None and service not in known) for service in selected
         ):
             raise VaultError("服务权限必须是由已知服务标识组成的数组。")
         return sorted(set(selected))
@@ -157,7 +159,10 @@ class ApiKeyStore:
             if "service_operations" in permissions:
                 raise VaultError("服务权限已改为按服务授权，请刷新管理页面后重试。")
             if "service_ids" in permissions:
-                normalized["service_ids"] = _selected_services(permissions)
+                services = McpServiceStore(self.home.parent)
+                services.init()
+                known = SERVICE_IDS | {service["id"] for service in services.records()}
+                normalized["service_ids"] = _selected_services(permissions, known)
             else:
                 normalized["service_ids"] = previous["service_ids"]
             for operation in ("read", "upload", "delete"):
@@ -170,6 +175,16 @@ class ApiKeyStore:
                     normalized[field] = normalized[legacy] = bool(previous.get(field, previous.get(legacy)))
             connection.execute("UPDATE api_keys SET permissions = ?, updated_at = ? WHERE id = ?", (json.dumps(normalized, separators=(",", ":")), utc_now(), key_id))
             return self._public(connection.execute("SELECT * FROM api_keys WHERE id = ?", (key_id,)).fetchone())
+
+    def remove_service(self, service_id: str) -> None:
+        """Drop a deleted service from every key, so reusing its id grants nothing."""
+        with self._lock(), self._connect() as connection:
+            for row in connection.execute("SELECT * FROM api_keys").fetchall():
+                permissions = self._public(row)["permissions"]
+                if service_id in permissions["service_ids"]:
+                    permissions["service_ids"].remove(service_id)
+                    connection.execute("UPDATE api_keys SET permissions = ?, updated_at = ? WHERE id = ?",
+                                       (json.dumps(permissions, separators=(",", ":")), utc_now(), row["id"]))
 
     def authenticate(self, raw_key: str) -> dict[str, Any] | None:
         if not isinstance(raw_key, str) or not raw_key.startswith(API_KEY_PREFIX):

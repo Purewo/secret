@@ -124,25 +124,34 @@ OPS = {op.name: op for op in [
 ]}
 
 
+GENERIC_QUERIES = {"", "有什么", "有哪些服务", "有哪些工具", "有什么工具", "有哪些功能", "有哪些分类"}
+
+
+def relevance(words, label):
+    """Rank shared adjacent characters, since Chinese queries have no word boundaries,
+    alongside literal matches of the query and its space-separated terms."""
+    terms = words.split()
+    pairs = {words[i:i+2] for i in range(len(words)-1)} - {term[-1] + " " for term in terms}
+    return (10 * int(words in label) + sum(pair in label for pair in pairs)
+            + (4 * sum(term in label for term in terms) if len(terms) > 1 else 0))
+
+
+def ranked(words):
+    matches = [(relevance(words, op.name.removeprefix(SERVICE+".") + " " + op.description), op)
+               for op in OPS.values()]
+    return sorted((match for match in matches if match[0]), key=lambda match: -match[0])
+
+
 def discover(query):
     words = query.strip().lower()
     if words in OPS:
         return [OPS[words].info(True)]
     words = words.removeprefix(SERVICE).strip(" .:/")
-    if not words or words in {"有什么", "有哪些服务", "有哪些工具", "有什么工具", "有哪些功能", "有哪些分类"}:
+    if words in GENERIC_QUERIES:
         return [{"service": SERVICE, "category": key, "name": name,
                  "count": sum(op.category == key for op in OPS.values())} for key, name in CATEGORIES.items()]
     for category, name in CATEGORIES.items():
         if words in (category, name):
             return [op.info() for op in OPS.values() if op.category == category]
-    # Chinese queries have no word boundaries. Rank shared adjacent characters,
-    # alongside literal matches in operation names and descriptions.
-    pairs = {words[i:i+2] for i in range(len(words)-1)}
-    matches = []
-    for op in OPS.values():
-        label = op.name.removeprefix(SERVICE+".") + " " + op.description
-        score = 10 * int(words in label) + sum(pair in label for pair in pairs)
-        if score:
-            matches.append((score, op))
-    matches.sort(key=lambda item: -item[0])
+    matches = ranked(words)
     return [op.info(len(matches) == 1) for _, op in matches[:5]]

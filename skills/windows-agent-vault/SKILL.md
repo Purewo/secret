@@ -13,8 +13,9 @@ Muse、Dot、OpenClaw 等 Agent 使用同一个服务中心入口 `https://pione
 
 1. 初始化 MCP 后，调用 `search_tools`，例如传入 `{"query":"CyberStream"}`。结果包含当前 Key 可用的操作名和参数定义。需要单独查参数时用 `describe_tool`。
 2. 用 `call_tool` 执行业务操作。例如，用户想查《罗小黑战记》是否已入库，传入 `{"operation":"cyberstream.movies.search","arguments":{"keyword":"罗小黑战记","page_size":3}}`。根据实际返回的片名和年份回答。CyberStream 登录由服务中心处理。
+3. 服务中心还可能挂载其他 MCP 服务。空查询的 `search_tools` 会列出当前 Key 可用的全部服务，传入服务标识可浏览它的工具，操作名为 `服务标识.工具名`。
 
-若 MCP 返回 HTTP 401，检查当前 Agent 的保险柜 Key 配置。若能列出工具但搜不到 CyberStream，请管理员在「管理 API 密钥 → 服务中心」里为这枚 Key 勾选 CyberStream。
+若 MCP 返回 HTTP 401，检查当前 Agent 的保险柜 Key 配置。若能列出工具但搜不到 CyberStream 或其他服务，请管理员在「管理 API 密钥 → 服务中心」里为这枚 Key 勾选该服务。
 
 本 Skill 随 Agent Vault / Servercenter 仓库提供。加密保险柜保存在仓库之外的用户 Agent Vault 数据目录中；操作系统凭据库可用时，数据密钥由该凭据库保管。
 
