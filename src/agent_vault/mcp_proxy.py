@@ -14,7 +14,7 @@ from .mcp_services import McpServiceStore
 from .storage import VaultError
 
 LIST_TIMEOUT = 15
-CALL_TIMEOUT = 120
+CALL_TIMEOUT = 80  # Stay below the 90 second reverse proxy limit so callers get a clear error.
 CACHE_SECONDS = 60
 FAILURE_CACHE_SECONDS = 10
 
