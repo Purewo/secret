@@ -240,7 +240,7 @@ agent-vault-client --profile lobster backups download BACKUP_ID --version 2026.1
 
 Linux 的安装和升级见[「Linux 安装」](#linux-安装)。
 
-面向 Codex / Claude 的 Windows Agent Vault Skill 也随 Release 提供，下载 `agent-vault-windows-skill-0.5.0.zip` 后，将其中的 `windows-agent-vault` 目录放入对应的 skills 目录即可。Skill 只包含调用规则和无凭据脚本，不包含任何本机保险柜数据。
+面向 Codex / Claude 的 Windows Agent Vault Skill 也随 Release 提供，下载 `agent-vault-windows-skill-0.6.0.zip` 后，将其中的 `windows-agent-vault` 目录放入对应的 skills 目录即可。Skill 只包含调用规则和无凭据脚本，不包含任何本机保险柜数据。
 
 最低支持 Python 3.10。
 

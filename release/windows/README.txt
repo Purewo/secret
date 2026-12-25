@@ -1,4 +1,4 @@
-Agent Vault v0.5.0 · Windows x64
+Agent Vault v0.6.0 · Windows x64
 
 agent-vault.exe          Local encrypted vault CLI
 agent-vault-client.exe   Sync, shared Skills, and private Agent backup spaces
