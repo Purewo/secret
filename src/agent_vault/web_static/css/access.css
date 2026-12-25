@@ -150,6 +150,26 @@
   padding: var(--space-1) var(--space-3) var(--space-3);
 }
 
+.permission-section__body > div:empty {
+  display: none;
+}
+
+#apiPermissionServices,
+.permission-inactive {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.permission-inactive {
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--line-strong);
+}
+
+.permission-hint {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
 .permission-summary-grid,
 .permission-category-list {
   display: grid;

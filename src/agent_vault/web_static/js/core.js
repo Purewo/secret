@@ -14,6 +14,7 @@ const state = {
   services: [],
   serviceChecks: {},
   editingServiceId: null,
+  editingService: null,
   skills: [],
   skillCategories: [],
   memoryBackups: [],

@@ -647,7 +647,7 @@ def test_api_key_is_separate_and_bearer_can_use_content_api(vault_home, fake_key
         status, listed, _ = request_json(address, "GET", "/api/api-keys", cookie=cookie)
         assert status == 200
         assert raw_key not in json.dumps(listed)
-        assert listed["api_keys"][0]["permissions"] == {"categories": [], "read": False, "add": False, "delete": False, "skill_categories": [], "skill_upload_categories": [], "service_ids": []}
+        assert listed["api_keys"][0]["permissions"] == {"categories": [], "read": False, "add": False, "delete": False, "skill_categories": [], "skill_upload_categories": [], "service_ids": [], "inactive_service_ids": []}
 
         status, revealed, _ = request_json(
             address,
@@ -722,13 +722,16 @@ def test_api_key_is_separate_and_bearer_can_use_content_api(vault_home, fake_key
 
 
 def test_service_permissions_survive_old_forms_until_explicitly_removed(vault_home, fake_keyring) -> None:
-    operation = "cyberstream"
+    operation = "notes"
     with running_web_server() as address:
         cookie, csrf = login(address)
         session = {"cookie": cookie, "csrf_token": csrf}
-        _, created, _ = request_json(address, "POST", "/api/api-keys", {"name": "movie search"}, **session)
+        _, created, _ = request_json(address, "POST", "/api/api-keys", {"name": "notes agent"}, **session)
         key = created["api_key"]
         path = f"/api/api-keys/{key['id']}/permissions"
+        assert request_json(address, "POST", path, {"service_ids": [operation]}, **session)[0] == 400
+        service = {"id": operation, "name": "Notes", "url": "https://notes.example/mcp"}
+        assert request_json(address, "POST", "/api/services", service, **session)[0] == 201
         status, _, _ = request_json(address, "POST", path, {"service_ids": [operation]}, **session)
         assert status == 200
         for invalid in (None, operation, ["*"], [operation, 9], [{}]):

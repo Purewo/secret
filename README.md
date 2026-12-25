@@ -44,49 +44,54 @@ curl -fsSL https://github.com/Purewo/secret/releases/latest/download/install.sh 
 
 ## Web 管理台
 
-### 服务中心与 CyberStream
+### 服务中心
 
-在侧栏打开“服务中心”，选择“管理 API 密钥”，在对应 Key 的权限中勾选 **服务中心 → CyberStream**。一次勾选授权该服务当前和以后新增的全部操作。操作按找片与看片单、资源库、剧集与播放、收藏与续看、字幕、站外资源搜索、扫描与任务、资料整理八类展示。新 Key 默认没有服务权限。旧 Key 已获得的片库查询权限自动映射到 CyberStream 服务，其余旧 Key 仍需手动授权。运行 MCP 的进程与 Web 管理台应使用同一个保险库数据目录。
+服务中心是通用的 MCP 连接与集中调用服务。任何支持 Streamable HTTP 的 MCP 服务都按同一套规则接入，没有内置服务，也不含针对某个项目的代码。上游需自行提供 MCP 接口，业务参数、校验和返回格式都由上游定义。
 
-从源码启动 MCP，下面假定已把 CyberStream 的服务端访问令牌存入保险库变量 `CYBERSTREAM_API_TOKEN`。该令牌只由服务中心使用。给 Agent 配置的是上一步授权的 Servercenter API Key。
-
-```powershell
-uv run --extra services agent-vault run CYBERSTREAM_API_TOKEN -- python -m agent_vault.service_center
-```
-
-启用账号登录的 CyberStream 实例也可以使用 `uv run --extra services python -m agent_vault.service_center --vault-login`。服务中心使用保险柜中保存的 `CYBERSTREAM_BACKEND_USERNAME` 和 `CYBERSTREAM_BACKEND_PASSWORD` 建立并复用服务端会话。调用方只提交自己的保险柜 Key。
-
-个人服务中心连接使用 `/mcp` 总入口，影视专用连接使用 `/mcp/cyberstream`。两者共用保险柜 Key；专用入口只允许调用该服务，缺少服务授权返回 HTTP 403。管理台显示两个完整地址。本机默认入口为 `http://127.0.0.1:2006/mcp`。传输方式为 Streamable HTTP，认证头为 `Authorization: Bearer <Servercenter API Key>`。部署时将 `/mcp` 及 `/mcp/` 下的子路径原样反向代理到本机监听地址，并将上游 Host 设为本机地址。可以用 `--port` 更改监听端口。默认 CyberStream 上游来自其项目配置 `https://pioneer.fan:884/api/v1`，也可以在启动前用 `CYBERSTREAM_API_BASE` 指定其他实例的 API 根地址。
-
-Agent 先用 `search_tools` 搜索“最近入库”或“片名”，单一命中可直接读取参数，多项命中只返回摘要。搜索 CyberStream 可列出八个分类，搜索分类名可浏览该分类的所有操作。用 `describe_tool` 查看详情。调用 `call_tool` 的示例参数如下。省略 `keyword` 会按入库时间倒序返回最近影片。
-
-```json
-{"operation":"cyberstream.movies.search","arguments":{"keyword":"星际","page":1,"page_size":5}}
-```
-
-上传本地字幕时，先查影片，再用 `cyberstream.movies.resources` 选中对应版本或集数的 **resource_id**。使用自己的保险柜 profile 运行以下命令，文件内容由客户端读取传输。要设为默认字幕，可加 `--set-default`。
+启动 MCP 入口，运行它的进程与 Web 管理台应使用同一个保险库数据目录：
 
 ```powershell
-uv run --extra services agent-vault-client --profile muse upload-subtitle RESOURCE_ID "D:\Subtitles\影片.zh.srt"
+uv run --extra services python -m agent_vault.service_center
 ```
 
-其他 MCP 客户端可调用 `cyberstream.subtitles.upload`，传入 `resource_id`、`filename`、原始文件字节的 `content_base64` 和可选的 `set_default`。支持 SRT、ASS、SSA、VTT、SUB、SUP，单文件上限 20 MiB。传输时由程序编码，避免把文件内容写进对话。
+默认监听 `http://127.0.0.1:2006/mcp`，可用 `--port` 更改端口。部署时将 `/mcp` 及 `/mcp/` 下的子路径原样反向代理到本机监听地址，并将上游 Host 设为本机地址。
 
-### 挂载远程 MCP 服务
-
-任何支持 Streamable HTTP 的 MCP 服务都可以挂载，无需修改代码：
+接入步骤：
 
 1. 在“服务中心”点击“挂载 MCP 服务”，填写名称、服务标识、MCP 地址和 Bearer Token。保存后会立即连接并列出发现的工具。
-2. 在 API 密钥的“权限 → 服务中心”中勾选该服务。新挂载的服务默认不对任何 Key 开放，勾选后可调用其全部工具，包括上游以后新增的工具。
+2. 在 API 密钥的“权限 → 服务中心”中勾选该服务。新服务默认不对任何 Key 开放，勾选后可调用其全部工具，包括上游以后新增的工具。
 
-Agent 有两种使用方式，认证都用自己的保险柜 Key：
+Agent 使用自己的保险柜 Key 认证，传输方式为 Streamable HTTP。字段名以所用客户端为准，Key 应放在客户端的秘密配置中：
 
-- 总入口 `/mcp`：与 CyberStream 一起用 `search_tools`、`describe_tool`、`call_tool` 查找和调用，操作名为 `服务标识.工具名`。
-- 专用入口 `/mcp/服务标识`：`tools/list` 直接返回上游的原生工具。
+```json
+{"mcpServers":{"servercenter":{"type":"http","url":"http://127.0.0.1:2006/mcp","headers":{"Authorization":"Bearer <Servercenter API Key>"}}}}
+```
 
-Token 用保险柜数据密钥加密，存放在数据目录的 `Services/services.db`，不进入保险柜条目，也不参与客户端同步；管理接口只返回是否已设置。公网地址须使用 HTTPS，本机和内网 IP 可用 HTTP。工具列表缓存 60 秒。删除服务会同时移除各 Key 对它的授权。
+- 总入口 `/mcp`：列出这枚 Key 获授权的全部工具，名称为 `服务标识.原工具名`，例如 `notes.add_note`。不同服务的同名工具互不影响。
+- 单服务入口 `/mcp/服务标识`：只列出和调用该服务的工具，保留上游原名，例如 `add_note`。缺少授权返回 HTTP 403，服务不存在返回 404。
 
-当前只转发工具，不转发 MCP 的 resources、prompts 和进度通知。每次调用使用独立的上游会话，超时为 80 秒（须短于反向代理的读取超时），失败不自动重试；依赖跨调用会话状态的服务不适用。
+某个上游无法连接时，总入口照常返回其他服务的工具，并在 `tools/list` 结果的 `_meta["agent-vault/unavailable"]` 中按服务标识给出原因。直接调用该服务的工具会返回错误结果。单服务入口的 `tools/list` 则直接返回错误。
+
+#### 密钥与授权
+
+- Token 用保险柜数据密钥加密，并与 MCP 地址一起封存在数据目录的 `Services/services.db`。它只发往该地址，不跟随任何重定向（包括同一主机内的），不进入保险柜条目，也不参与客户端同步。管理接口只返回是否已设置。
+- 更换 MCP 地址时须重新填写 Token 或选择清除，各 Key 对该服务的授权随之停用，需重新勾选。只改名称或更换 Token 不影响授权。
+- 删除服务会移除各 Key 对它的授权。之后用同一标识新建的服务不会继承旧授权。
+- 公网地址须使用 HTTPS，本机和内网 IP 可用 HTTP。不要把密钥写进 MCP 地址，地址以明文保存并显示在管理台。
+- 服务中心的日志会遮盖 Bearer Token、API Key 和 URL 查询参数。上游错误信息在返回前会去掉该服务的 Token。
+
+工具名称、参数和说明都在运行时从上游读取。工具列表最多缓存 10 秒，上游增减工具后无需重启或重新挂载。当前只转发工具，不转发 MCP 的 resources、prompts 和进度通知。每次调用使用独立的上游会话，超时为 80 秒（须短于反向代理的读取超时）。失败不自动重试：上游在处理途中断开、超时或返回无效内容时，错误会注明“调用可能已执行”，应先核实结果。依赖跨调用会话状态的服务不适用。
+
+#### 从旧版升级
+
+旧版的服务连接和服务授权没有绑定到具体上游，升级后一律停用。原有数据都会保留，不会自动转给其他服务：
+
+1. 旧连接显示为需要重新连接。管理员点击“重新连接”，核对地址后保存即可恢复；地址不变时可沿用已保存的 Token。
+2. 在 API 密钥权限中重新勾选服务。停用的授权会单独列出，重新勾选前不能调用对应服务的工具。只有早期按单项操作授权的 Key 不会列出，需直接勾选所需服务。
+
+旧版为单个项目内置的适配、启动参数、环境变量和客户端命令已移除，启动命令中不能再带这些参数。保险柜中保存的变量不受影响。相关项目需自行提供 MCP 接口，再按上面的步骤接入。
+
+升级前先停止管理台和服务中心，备份整个数据目录，再同时升级两者。旧版不能使用新格式的连接和授权，回滚代码时须同时恢复 `Services/` 和 `ApiKeys/` 的备份；备份之后新建的连接和 Key 会丢失。
 
 ### 启动管理台
 
@@ -98,7 +103,7 @@ uv run --no-sync python -m agent_vault.web --open
 
 重新执行过 `uv sync` 或安装发布版后，也可以使用更短的 `agent-vault-web --open`。
 
-默认地址为 `http://127.0.0.1:2005`，与自建服务器上的应用监听端口一致；公网入口仍是 Nginx 的 `https://pioneer.fan:85`。初始账号为 `admin`，初始密码为 `123456`。
+默认地址为 `http://127.0.0.1:2005`。初始账号为 `admin`，初始密码为 `123456`。
 
 登录失败按客户端 IP 限流（每分钟 8 次）。部署在本机反向代理之后时，应用默认只能看到代理的地址，所有访客会共用同一个额度，他人连续输错会让管理员也无法登录。请先在 Nginx 对应的 `location` 中覆盖真实 IP 头，再用 `--trust-proxy` 或环境变量 `AGENT_VAULT_WEB_TRUST_PROXY=1` 启动管理台：
 
@@ -151,7 +156,7 @@ uv run --no-sync python -m agent_vault.client push-entry japan_server
 多 Agent 在同一台电脑上使用时，为每个 Agent 配置独立客户端 profile，避免覆盖彼此的 API Key。例如：
 
 ```powershell
-agent-vault-client --profile codex configure --base-url https://pioneer.fan:85 --api-key-stdin
+agent-vault-client --profile codex configure --base-url https://your-vault.example --api-key-stdin
 agent-vault-client --profile codex pull
 ```
 

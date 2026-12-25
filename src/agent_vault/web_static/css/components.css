@@ -620,6 +620,12 @@ textarea.is-masked {
   background: var(--surface-soft);
 }
 
+:is(.permission-delete, .permission-levels label, .permission-category-item):has(:disabled) {
+  border-color: var(--line);
+  background: var(--surface-soft);
+  cursor: not-allowed;
+}
+
 :is(.permission-delete, .permission-levels) :is(span, strong, small) {
   display: block;
 }

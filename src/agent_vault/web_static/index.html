@@ -352,17 +352,17 @@
 
         <div id="servicesSection" class="page-section">
           <div class="page-title-row">
-            <div><h1>服务中心</h1><p>通过 MCP 为 Agent 开放已授权的服务。</p></div>
+            <div><h1>服务中心</h1><p>把上游 MCP 服务接到同一个入口，按 Key 授权给 Agent 使用。</p></div>
             <div class="page-title-actions"><button id="serviceApiKeys" type="button" class="btn">管理 API 密钥</button><button id="serviceMount" type="button" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>挂载 MCP 服务</button></div>
           </div>
           <div class="service-grid">
-          <article class="card service-card">
-            <div class="card__head"><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-nodes"></use></svg></span><h2>CyberStream</h2></div>
-            <p>按分类发现操作。字幕支持搜索、绑定和上传本地文件。</p>
+          <article class="card service-card service-card--overview">
+            <div class="card__head"><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span><h2>总入口</h2></div>
+            <p>Agent 用自己的 API Key 连接，只能看到已授权的服务。工具和参数由上游服务提供。</p>
             <dl>
-              <dt>操作分类</dt><dd>找片与看片单 · 资源库 · 剧集与播放 · 收藏与续看 · 字幕 · 站外资源搜索 · 扫描与任务 · 资料整理</dd>
-              <dt>专用入口</dt><dd><code id="serviceEndpoint"></code></dd>
-              <dt>总入口</dt><dd><code id="centerEndpoint"></code></dd>
+              <dt>MCP 地址</dt><dd><code id="centerEndpoint"></code></dd>
+              <dt>传输方式</dt><dd>Streamable HTTP</dd>
+              <dt>工具名</dt><dd><code>服务标识.原工具名</code>；使用专用入口时直接用原工具名</dd>
             </dl>
           </article>
           <div id="mountedServices" class="service-grid__mounted"></div>
@@ -652,9 +652,11 @@
     <form id="serviceForm" method="dialog" novalidate autocomplete="off">
       <div class="modal-head"><div class="tile"><svg class="icon" aria-hidden="true"><use href="#i-nodes"></use></svg></div><div><h2 id="serviceDialogTitle">挂载 MCP 服务</h2></div><button type="button" class="icon-button" data-close-service aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
       <div class="modal-body">
-        <label class="field"><span>服务名称 <b>必填</b></span><span class="input-wrap"><input name="name" autocomplete="off" placeholder="例如 MuseCenter" maxlength="80" required></span></label>
-        <label class="field"><span>服务标识 <b>必填</b></span><span class="input-wrap"><input name="id" autocomplete="off" placeholder="例如 musecenter" pattern="[a-z][a-z0-9_\-]{0,39}" title="以小写字母开头，只含小写字母、数字、- 或 _" maxlength="40" required></span><small>用于专用入口 /mcp/标识 和操作名前缀，创建后不能修改</small></label>
+        <label class="field"><span>服务名称 <b>必填</b></span><span class="input-wrap"><input name="name" autocomplete="off" placeholder="例如 Library" maxlength="80" required></span></label>
+        <label class="field"><span>服务标识 <b>必填</b></span><span class="input-wrap"><input name="id" autocomplete="off" placeholder="例如 library" pattern="[a-z][a-z0-9_\-]{0,39}" title="以小写字母开头，只含小写字母、数字、- 或 _" maxlength="40" required></span><small>用于专用入口 /mcp/标识 和总入口的工具名前缀，创建后不能修改</small></label>
         <label class="field"><span>MCP 地址 <b>必填</b></span><span class="input-wrap"><input name="url" type="url" autocomplete="off" placeholder="https://example.com/mcp" maxlength="2048" required></span><small>Streamable HTTP 协议。公网地址须用 HTTPS，本机和内网 IP 可用 HTTP</small></label>
+        <p id="serviceReconnectNotice" class="note note--warn" hidden></p>
+        <p id="serviceUrlChangeNotice" class="note note--warn" hidden></p>
         <label class="field"><span>Bearer Token</span><span class="input-wrap"><input name="token" type="password" autocomplete="new-password" maxlength="8200"></span><small id="serviceTokenHint"></small></label>
         <label id="serviceClearToken" class="permission-delete" hidden><input name="clear_token" type="checkbox"><span><strong>清除已保存的 Token</strong><small>上游不需要认证时使用</small></span></label>
         <p class="form-message" data-form-error role="alert"></p>
@@ -769,8 +771,8 @@
               <span class="tile tile--sm"><svg class="icon" aria-hidden="true"><use href="#i-nodes"></use></svg></span><span class="permission-section__heading"><strong>服务中心</strong><small>按服务授权访问</small></span><svg class="icon permission-section__arrow" aria-hidden="true"><use href="#i-down"></use></svg>
             </button>
             <div id="permissionServiceBody" class="permission-section__body" hidden>
-              <label class="permission-delete"><input id="apiPermissionCyberStream" type="checkbox" value="cyberstream"><span><strong>CyberStream</strong><small>允许调用该服务的全部操作，包括字幕上传、资料修改和后续新增的操作。</small></span></label>
               <div id="apiPermissionServices"></div>
+              <div id="apiPermissionInactiveServices"></div>
             </div>
           </section>
         </div>

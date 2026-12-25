@@ -179,7 +179,7 @@ configure_server() {
     (umask 077 && cat > "$env_file") <<'ENV'
 # 升级不会覆盖此文件。修改后重启服务生效。
 AGENT_VAULT_WEB_ARGS=--port 2005
-AGENT_VAULT_MCP_ARGS=--port 2006 --vault-login
+AGENT_VAULT_MCP_ARGS=--port 2006
 # Nginx 已设置 proxy_set_header X-Real-IP $remote_addr; 时再启用：
 #AGENT_VAULT_WEB_TRUST_PROXY=1
 ENV

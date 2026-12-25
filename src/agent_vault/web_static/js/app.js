@@ -99,10 +99,10 @@ function renderSnapshot() {
 function navigate(section) {
   if (!labels[section]) return;
   if (section === "services") {
-    const base = serviceBase();
-    document.querySelector("#serviceEndpoint").textContent = base + "/cyberstream";
-    document.querySelector("#centerEndpoint").textContent = base;
-    state.services.filter((service) => !state.serviceChecks[service.id]).forEach((service) => checkService(service.id));
+    document.querySelector("#centerEndpoint").textContent = serviceBase();
+    state.services
+      .filter((service) => service.status !== "reconnect_required" && !state.serviceChecks[service.id])
+      .forEach((service) => checkService(service.id));
   }
   if (state.section === "settings" && section !== "settings") resetPasswordForm();
   if (state.section === "secrets" && section !== "secrets" && state.snapshot) renderSecrets();

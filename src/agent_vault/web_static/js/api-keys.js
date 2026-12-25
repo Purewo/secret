@@ -58,16 +58,25 @@ function permissionLabel(permissions) {
   ].filter(Boolean);
   const memory = memoryCapabilities.length ? ` · Agent 备份 ${memoryCapabilities.join(" + ")}` : "";
   const service = serviceNames(permissions?.service_ids || []).map((name) => ` · ${name}`).join("");
-  return content + skills + uploads + memory + service;
+  const inactiveCount = (permissions?.inactive_service_ids || []).length;
+  const inactive = inactiveCount ? ` · ${inactiveCount} 项服务待重新授权` : "";
+  return content + skills + uploads + memory + service + inactive;
+}
+
+function serviceName(id) {
+  return state.services.find((service) => service.id === id)?.name || id;
 }
 
 function serviceNames(ids) {
-  return [{ id: "cyberstream", name: "CyberStream" }, ...state.services]
-    .filter((service) => ids.includes(service.id)).map((service) => service.name);
+  return (ids || []).map((id) => serviceName(id));
 }
 
 function selectedServiceIds() {
-  return [...document.querySelectorAll("#permissionServiceBody input:checked")].map((input) => input.value);
+  return [...document.querySelectorAll("#apiPermissionServices input[name='service_ids']:checked")].map((input) => input.value);
+}
+
+function discardedInactiveServiceIds() {
+  return [...document.querySelectorAll("#apiPermissionInactiveServices input[name='discard_inactive_service_ids']:checked")].map((input) => input.value);
 }
 
 function showPermissionSection(name) {
@@ -105,7 +114,72 @@ function updatePermissionSummary() {
   if (document.querySelector("#apiPermissionMemoryUpload")?.checked) memory.push("上传");
   if (document.querySelector("#apiPermissionMemoryDelete")?.checked) memory.push("删除");
   document.querySelector("#permissionMemorySummary").textContent = memory.length ? memory.join(" · ") : "未开放";
-  document.querySelector("#permissionServiceSummary").textContent = serviceNames(selectedServiceIds()).join(" · ") || "未开放";
+  const activeServices = serviceNames(selectedServiceIds());
+  const remainingInactive = document.querySelectorAll("#apiPermissionInactiveServices input[name='discard_inactive_service_ids']:not(:checked)").length;
+  document.querySelector("#permissionServiceSummary").textContent = activeServices.join(" · ")
+    || (remainingInactive ? "未开放（有待重新授权）" : "未开放");
+}
+
+function renderServicePermissionOptions(permissions) {
+  const activeIds = permissions?.service_ids || [];
+  const inactiveIds = permissions?.inactive_service_ids || [];
+  const servicesContainer = document.querySelector("#apiPermissionServices");
+  if (!state.services.length) {
+    servicesContainer.replaceChildren(createElement("p", "permission-hint", "尚未挂载任何 MCP 服务，请先在“服务中心”挂载后再授权。"));
+  } else {
+    servicesContainer.replaceChildren(...state.services.map((service) => {
+      const reconnectRequired = service.status === "reconnect_required";
+      const label = createElement("label", "permission-delete");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.name = "service_ids";
+      checkbox.value = service.id;
+      checkbox.disabled = reconnectRequired;
+      checkbox.checked = !reconnectRequired && activeIds.includes(service.id);
+      const copy = createElement("span");
+      const title = createElement("strong", "", reconnectRequired ? `${service.name}（待重新连接）` : service.name);
+      const description = reconnectRequired
+        ? (service.status_message || "连接已停用，请先在服务中心重新连接后再授权。")
+        : (inactiveIds.includes(service.id)
+          ? "原授权已停用，当前未生效；勾选并保存后即可重新授权。"
+          : "允许调用该 MCP 服务的全部工具，包括上游后续新增的工具。");
+      copy.append(title, createElement("small", "", description));
+      label.append(checkbox, copy);
+      return label;
+    }));
+  }
+  const inactiveContainer = document.querySelector("#apiPermissionInactiveServices");
+  if (!inactiveIds.length) {
+    inactiveContainer.replaceChildren();
+    return;
+  }
+  const block = createElement("div", "permission-inactive");
+  block.append(
+    createElement("strong", "", "已停用的旧服务授权（不能调用）"),
+    createElement("p", "permission-hint", "服务地址变更或升级后旧授权会自动停用，不会预先勾选。如需恢复，请先确保服务已重新连接，再在上方重新勾选；普通保存会保留停用记录，勾选下方选项可清除记录。"),
+  );
+  inactiveIds.forEach((id) => {
+    const existing = state.services.find((service) => service.id === id);
+    const label = createElement("label", "permission-delete");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "discard_inactive_service_ids";
+    checkbox.value = id;
+    checkbox.checked = false;
+    const copy = createElement("span");
+    const statusNote = !existing
+      ? "该服务已不存在，勾选以清除停用记录。"
+      : existing.status === "reconnect_required"
+        ? "服务待重新连接；重连前无法重新授权，勾选可先清除此停用记录。"
+        : "服务已就绪；请在上方重新勾选以恢复授权，或勾选此处清除停用记录。";
+    copy.append(
+      createElement("strong", "", existing ? `${existing.name} (${id})` : id),
+      createElement("small", "", statusNote),
+    );
+    label.append(checkbox, copy);
+    block.append(label);
+  });
+  inactiveContainer.replaceChildren(block);
 }
 
 function openApiKeyPermissionDialog(record) {
@@ -128,19 +202,7 @@ function openApiKeyPermissionDialog(record) {
     categoryList.append(label);
   });
   document.querySelector("#apiPermissionDelete").checked = Boolean(permissions.delete);
-  const cyberstream = document.querySelector("#apiPermissionCyberStream");
-  cyberstream.checked = (permissions.service_ids || []).includes(cyberstream.value);
-  document.querySelector("#apiPermissionServices").replaceChildren(...state.services.map((service) => {
-    const label = createElement("label", "permission-delete");
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.value = service.id;
-    checkbox.checked = (permissions.service_ids || []).includes(service.id);
-    const copy = createElement("span");
-    copy.append(createElement("strong", "", service.name), createElement("small", "", "允许调用该 MCP 服务的全部工具，包括上游后续新增的工具。"));
-    label.append(checkbox, copy);
-    return label;
-  }));
+  renderServicePermissionOptions(permissions);
   document.querySelector("#apiPermissionMemoryRead").checked = Boolean(permissions.backup_read ?? permissions.memory_read);
   document.querySelector("#apiPermissionMemoryUpload").checked = Boolean(permissions.backup_upload ?? permissions.memory_upload);
   document.querySelector("#apiPermissionMemoryDelete").checked = Boolean(permissions.backup_delete ?? permissions.memory_delete);
@@ -329,6 +391,7 @@ apiKeyPermissionForm.addEventListener("submit", async (event) => {
   const categories = [...apiKeyPermissionForm.querySelectorAll("input[name='categories']:checked")].map((input) => input.value);
   const skillCategories = [...apiKeyPermissionForm.querySelectorAll("input[name='skill_categories']:checked")].map((input) => input.value);
   const skillUploadCategories = [...apiKeyPermissionForm.querySelectorAll("input[name='skill_upload_categories']:checked")].map((input) => input.value);
+  const discardedInactive = discardedInactiveServiceIds();
   const permissions = {
     categories,
     skill_categories: skillCategories,
@@ -341,6 +404,7 @@ apiKeyPermissionForm.addEventListener("submit", async (event) => {
     backup_upload: document.querySelector("#apiPermissionMemoryUpload").checked,
     backup_delete: document.querySelector("#apiPermissionMemoryDelete").checked,
   };
+  if (discardedInactive.length) permissions.discard_inactive_service_ids = discardedInactive;
   const button = apiKeyPermissionForm.querySelector("button[type='submit']");
   setLoading(button, true);
   try {
