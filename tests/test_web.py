@@ -3,11 +3,13 @@ from __future__ import annotations
 import http.client
 import io
 import json
+import re
 import threading
 import urllib.parse
 import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
+from importlib.resources import files
 from typing import Any
 
 import pytest
@@ -1133,3 +1135,28 @@ def test_untrusted_real_ip_header_cannot_bypass_login_limit(vault_home, fake_key
     with running_web_server() as address:
         statuses = [attempt_login(address, "wrong", f"203.0.113.{i}") for i in range(9)]
         assert statuses == [401] * 8 + [429]
+
+
+def test_index_loads_every_split_asset(vault_home, fake_keyring) -> None:
+    def fetch(address, path: str) -> tuple[int, str, str]:
+        connection = http.client.HTTPConnection(*address, timeout=5)
+        connection.request("GET", path)
+        response = connection.getresponse()
+        result = response.status, response.headers["Content-Type"], response.read().decode("utf-8")
+        connection.close()
+        return result
+
+    with running_web_server() as address:
+        status, _, html = fetch(address, "/")
+        assert status == 200
+        assets = re.findall(r'(?:href|src)="(/(?:css|js)/[^"]+)"', html)
+        static = files("agent_vault.web_static")
+        assert sorted(assets) == sorted(
+            f"/{kind}/{item.name}" for kind in ("css", "js") for item in static.joinpath(kind).iterdir()
+        )
+        for asset in assets:
+            status, content_type, body = fetch(address, asset)
+            assert status == 200 and body
+            assert content_type.startswith("text/css" if asset.endswith(".css") else "text/javascript")
+        for missing in ("/js/missing.js", "/js/../index.html", "/css/", "/__init__.py", "/js/..%2f__init__.py"):
+            assert fetch(address, missing)[0] == 404

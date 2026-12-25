@@ -1,0 +1,43 @@
+@keyframes drift {
+  from { transform: translate3d(-8px, -6px, 0) scale(0.98); }
+  to { transform: translate3d(13px, 12px, 0) scale(1.04); }
+}
+
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(20px) rotate(0.7deg) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
+}
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(15px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(28px) scale(0.96); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes toast-out {
+  to { opacity: 0; transform: translateX(28px) scale(0.96); }
+}
+
+@keyframes drawer-in {
+  from { opacity: 0; transform: translateX(38px) scale(0.985); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes bob {
+  0%, 100% { transform: rotate(8deg) translateY(0); }
+  50% { transform: rotate(4deg) translateY(-9px); }
+}
+
+@keyframes spin-soft {
+  to { transform: rotate(360deg); }
+}
+

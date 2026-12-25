@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const source = fs.readFileSync(path.join(__dirname, "../src/agent_vault/web_static/app.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../src/agent_vault/web_static/js/backups.js"), "utf8");
 const code = source.slice(source.indexOf("function agentBackupSpaces("), source.indexOf("function updateBackupSpaceControls("));
 
 class Element {

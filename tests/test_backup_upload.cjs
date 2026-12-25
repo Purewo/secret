@@ -7,7 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const source = fs.readFileSync(path.join(__dirname, "../src/agent_vault/web_static/app.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../src/agent_vault/web_static/js/backups.js"), "utf8");
 const controller = source.slice(source.indexOf("function selectBackupArchive("), source.indexOf("async function openMemoryDetail("));
 
 function fixture(transport) {

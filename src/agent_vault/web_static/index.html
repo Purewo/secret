@@ -7,8 +7,38 @@
   <meta name="description" content="Agent Vault 本地保险柜管理台">
   <title>Agent Vault · 本地保险柜</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2375ddb8'/%3E%3Cpath d='m16 34 9 9 23-27' fill='none' stroke='%230b6654' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <!-- Order matters: later stylesheets override earlier ones. -->
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/login.css">
+  <link rel="stylesheet" href="/css/shell.css">
+  <link rel="stylesheet" href="/css/entries.css">
+  <link rel="stylesheet" href="/css/secrets.css">
+  <link rel="stylesheet" href="/css/modals.css">
+  <link rel="stylesheet" href="/css/details.css">
+  <link rel="stylesheet" href="/css/toast.css">
+  <link rel="stylesheet" href="/css/categories.css">
+  <link rel="stylesheet" href="/css/api-keys.css">
+  <link rel="stylesheet" href="/css/responsive.css">
+  <link rel="stylesheet" href="/css/personal.css">
+  <link rel="stylesheet" href="/css/backups.css">
+  <link rel="stylesheet" href="/css/skills.css">
+  <link rel="stylesheet" href="/css/overrides.css">
+  <link rel="stylesheet" href="/css/settings.css">
+  <link rel="stylesheet" href="/css/animations.css">
+  <link rel="stylesheet" href="/css/backup-spaces.css">
+  <link rel="stylesheet" href="/css/reduced-motion.css">
+  <!-- Classic scripts share one global scope: core.js first, app.js (startup) last. -->
+  <script src="/js/core.js" defer></script>
+  <script src="/js/accounts.js" defer></script>
+  <script src="/js/entries.js" defer></script>
+  <script src="/js/categories.js" defer></script>
+  <script src="/js/secrets.js" defer></script>
+  <script src="/js/details.js" defer></script>
+  <script src="/js/api-keys.js" defer></script>
+  <script src="/js/services.js" defer></script>
+  <script src="/js/backups.js" defer></script>
+  <script src="/js/skills.js" defer></script>
+  <script src="/js/app.js" defer></script>
 </head>
 <body>
   <div class="ambient" aria-hidden="true">
