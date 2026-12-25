@@ -12,7 +12,7 @@ import keyring
 from cryptography.fernet import Fernet, InvalidToken
 from filelock import FileLock
 
-from .mcp_services import BUILTIN_SERVICE_IDS as SERVICE_IDS, SERVICE_ID_RE, McpServiceStore
+from .mcp_services import SERVICE_ID_RE, McpServiceStore
 from .storage import VaultError, default_vault_home, _is_windows, utc_now
 
 API_KEY_PREFIX = "avk_"
@@ -20,24 +20,28 @@ API_KEY_ID_PREFIX = "key_"
 API_KEY_DB_NAME = "api_keys.db"
 API_KEYRING_SERVICE = "agent-vault-api-keys"
 API_KEYRING_USERNAME = "api-key-data-key"
-CYBERSTREAM_SERVICE = "cyberstream"
-CYBERSTREAM_MOVIE_SEARCH = "cyberstream.movies.search"
 
 
-def _selected_services(permissions: dict, known: set[str] | None = None) -> list[str]:
-    """Check new grants against known services; stored grants only need valid identifiers."""
-    selected = permissions.get("service_ids")
-    if "service_ids" in permissions:
-        if not isinstance(selected, list) or any(
-            not isinstance(service, str) or not SERVICE_ID_RE.match(service)
-            or (known is not None and service not in known) for service in selected
-        ):
-            raise VaultError("服务权限必须是由已知服务标识组成的数组。")
-        return sorted(set(selected))
-    legacy = permissions.get("service_operations", [])
-    if not isinstance(legacy, list) or any(operation != CYBERSTREAM_MOVIE_SEARCH for operation in legacy):
-        raise VaultError("包含不支持的旧服务操作。")
-    return [CYBERSTREAM_SERVICE] if legacy else []
+def _service_list(value: Any) -> list[str]:
+    if not isinstance(value, list) or any(not isinstance(item, str) or not SERVICE_ID_RE.match(item) for item in value):
+        raise VaultError("服务标识必须是字符串数组。")
+    return sorted(set(value))
+
+
+def _stored_grants(permissions: dict) -> tuple[dict[str, str], set[str]]:
+    """Return grants tied to a connection, and services whose grant is not tied to one.
+
+    Earlier releases stored bare service ids. They do not say which upstream was
+    approved, so they are only reported and never grant access.
+    """
+    grants = permissions.get("service_grants")
+    grants = {key: value for key, value in grants.items() if isinstance(value, str)} if isinstance(grants, dict) else {}
+    unbound: set[str] = set()
+    for name in ("service_ids", "inactive_service_ids"):
+        values = permissions.get(name)
+        unbound.update(value for value in (values if isinstance(values, list) else [])
+                       if isinstance(value, str) and SERVICE_ID_RE.match(value))
+    return grants, unbound - grants.keys()
 
 
 class ApiKeyStore:
@@ -49,10 +53,12 @@ class ApiKeyStore:
         self.path = self.home / API_KEY_DB_NAME
         self.lock_path = self.home / "api_keys.db.lock"
         self.key_path = self.home / "api_keys.key"
+        self.services = McpServiceStore(base)
 
     def init(self) -> bool:
         self.home.mkdir(parents=True, exist_ok=True)
         created = not self.path.exists()
+        self.services.init()
         with self._lock(), self._connect() as connection:
             if created:
                 self._read_data_key(create=True)
@@ -91,7 +97,8 @@ class ApiKeyStore:
 
     def list(self) -> list[dict[str, Any]]:
         with self._lock(), self._connect() as connection:
-            return [self._public(row) for row in connection.execute("SELECT * FROM api_keys ORDER BY created_at DESC").fetchall()]
+            bindings = self.services.bindings()
+            return [self._public(row, bindings) for row in connection.execute("SELECT * FROM api_keys ORDER BY created_at DESC").fetchall()]
 
     def reveal(self, key_id: str) -> str:
         with self._lock(), self._connect() as connection:
@@ -155,16 +162,20 @@ class ApiKeyStore:
                 raise VaultError(f"API key '{key_id}' not found.")
             if row["revoked_at"] is not None:
                 raise VaultError("API key has been revoked.")
-            previous = self._public(row)["permissions"]
-            if "service_operations" in permissions:
-                raise VaultError("服务权限已改为按服务授权，请刷新管理页面后重试。")
+            previous = self._permissions(row)
+            grants, inactive = _stored_grants(previous)
+            bindings = self.services.bindings()
+            # Grants for a replaced address stay on record as inactive ones.
+            inactive |= {key for key, binding in grants.items() if bindings.get(key) != binding}
+            grants = {key: binding for key, binding in grants.items() if key not in inactive}
             if "service_ids" in permissions:
-                services = McpServiceStore(self.home.parent)
-                services.init()
-                known = SERVICE_IDS | {service["id"] for service in services.records()}
-                normalized["service_ids"] = _selected_services(permissions, known)
-            else:
-                normalized["service_ids"] = previous["service_ids"]
+                selected = _service_list(permissions["service_ids"])
+                if unknown := [service for service in selected if service not in bindings]:
+                    raise VaultError(f"服务不存在或需要重新连接：{'、'.join(unknown)}")
+                grants = {service: bindings[service] for service in selected}
+            inactive -= grants.keys() | set(_service_list(permissions.get("discard_inactive_service_ids", [])))
+            normalized["service_grants"] = grants
+            normalized["inactive_service_ids"] = sorted(inactive)
             for operation in ("read", "upload", "delete"):
                 field, legacy = f"backup_{operation}", f"memory_{operation}"
                 if field in permissions and legacy in permissions and bool(permissions[field]) != bool(permissions[legacy]):
@@ -177,16 +188,21 @@ class ApiKeyStore:
             return self._public(connection.execute("SELECT * FROM api_keys WHERE id = ?", (key_id,)).fetchone())
 
     def remove_service(self, service_id: str) -> None:
-        """Drop a deleted service from every key, so reusing its id grants nothing."""
+        """Clear a deleted service from every key. Its grants stopped working on deletion."""
         with self._lock(), self._connect() as connection:
             for row in connection.execute("SELECT * FROM api_keys").fetchall():
-                permissions = self._public(row)["permissions"]
-                if service_id in permissions["service_ids"]:
-                    permissions["service_ids"].remove(service_id)
-                    connection.execute("UPDATE api_keys SET permissions = ?, updated_at = ? WHERE id = ?",
-                                       (json.dumps(permissions, separators=(",", ":")), utc_now(), row["id"]))
+                permissions = self._permissions(row)
+                grants, inactive = _stored_grants(permissions)
+                if service_id not in grants and service_id not in inactive:
+                    continue
+                grants.pop(service_id, None)
+                permissions.pop("service_ids", None)
+                permissions.update(service_grants=grants, inactive_service_ids=sorted(inactive - {service_id}))
+                connection.execute("UPDATE api_keys SET permissions = ?, updated_at = ? WHERE id = ?",
+                                   (json.dumps(permissions, separators=(",", ":")), utc_now(), row["id"]))
 
     def authenticate(self, raw_key: str) -> dict[str, Any] | None:
+        """Return the key; service_grants lets callers check the exact connection they use."""
         if not isinstance(raw_key, str) or not raw_key.startswith(API_KEY_PREFIX):
             return None
         digest = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
@@ -196,7 +212,9 @@ class ApiKeyStore:
                     continue
                 if row["revoked_at"] is not None:
                     return None
-                return self._public(row)
+                public = self._public(row)
+                grants, _ = _stored_grants(self._permissions(row))
+                return {**public, "service_grants": {key: grants[key] for key in public["permissions"]["service_ids"]}}
         return None
 
     def _connect(self) -> sqlite3.Connection:
@@ -251,22 +269,28 @@ class ApiKeyStore:
             raise VaultError("API key encryption key is invalid.") from exc
 
     @staticmethod
-    def _public(row: sqlite3.Row) -> dict[str, Any]:
+    def _permissions(row: sqlite3.Row) -> dict[str, Any]:
         try:
             permissions = json.loads(row["permissions"])
         except (TypeError, ValueError):
-            permissions = {"categories": [], "read": False, "add": False, "delete": False, "skill_categories": [], "skill_upload_categories": []}
+            permissions = {"categories": [], "read": False, "add": False, "delete": False}
         if permissions == ["admin"]:
-            permissions = {"categories": ["__all__"], "read": True, "add": True, "delete": True, "skill_categories": [], "skill_upload_categories": []}
+            permissions = {"categories": ["__all__"], "read": True, "add": True, "delete": True}
         if not isinstance(permissions, dict):
             permissions = {}
         permissions.setdefault("skill_categories", [])
         permissions.setdefault("skill_upload_categories", [])
-        try:
-            permissions["service_ids"] = _selected_services(permissions)
-        except VaultError:
-            permissions["service_ids"] = []
-        permissions.pop("service_operations", None)
+        return permissions
+
+    def _public(self, row: sqlite3.Row, bindings: dict[str, str] | None = None) -> dict[str, Any]:
+        permissions = self._permissions(row)
+        grants, inactive = _stored_grants(permissions)
+        if bindings is None:
+            bindings = self.services.bindings()
+        active = sorted(key for key, binding in grants.items() if bindings.get(key) == binding)
+        permissions.pop("service_grants", None)
+        permissions["service_ids"] = active
+        permissions["inactive_service_ids"] = sorted(inactive | (grants.keys() - set(active)))
         return {
             "id": row["id"], "name": row["name"], "note": row["note"], "prefix": row["prefix"],
             "permissions": permissions, "created_at": row["created_at"], "updated_at": row["updated_at"],

@@ -1,21 +1,21 @@
 ---
 name: windows-agent-vault
-description: 使用 Agent Vault 管理凭据、共享 Skill 和 Agent 备份。用户询问有哪些服务、想调用个人项目或搜索 CyberStream 片库时，用当前 Agent 的保险柜 Key 连接 https://pioneer.fan:85/mcp 按需发现工具。
+description: 使用 Agent Vault 管理凭据、共享 Skill 和 Agent 备份。用户询问有哪些服务、或想调用个人项目时，用当前 Agent 的保险柜 Key 连接 已配置的服务中心入口按需发现工具。
 ---
 
 # Windows Agent Vault
 
 ## 发现并调用个人服务
 
-Muse、Dot、OpenClaw 等 Agent 使用同一个服务中心入口 `https://pioneer.fan:85/mcp`。选择 **Streamable HTTP**，通过客户端的秘密配置，把当前 Agent 已配置的保险柜 API Key 作为 Bearer Token 发送到这个地址。聊天、长期记忆和连接说明中只保存密钥引用。此流程在云端也可使用，无需安装 Windows 客户端。
+请将示例域名替换为你信任的服务中心域名。入口示例为 `https://your-vault.example/mcp`。选择 **Streamable HTTP**，通过客户端的秘密配置，把当前 Agent 已配置的保险柜 API Key 作为 Bearer Token 发送到这个地址。聊天、长期记忆和连接说明中只保存密钥引用。此流程在云端也可使用，无需安装 Windows 客户端。
 
-用户要查片库或使用个人项目时，直接连接 MCP。保险柜的 `pull`、`entry list` 和 Skill 列表用于查询存储内容，远程工具通过 MCP 的 `tools/list` 发现。
+用户要使用个人项目时，直接连接 MCP。保险柜的 `pull`、`entry list` 和 Skill 列表用于查询存储内容，远程工具通过 MCP 的 `tools/list` 发现。
 
-1. 初始化 MCP 后，调用 `search_tools`，例如传入 `{"query":"CyberStream"}`。结果包含当前 Key 可用的操作名和参数定义。需要单独查参数时用 `describe_tool`。
-2. 用 `call_tool` 执行业务操作。例如，用户想查《罗小黑战记》是否已入库，传入 `{"operation":"cyberstream.movies.search","arguments":{"keyword":"罗小黑战记","page_size":3}}`。根据实际返回的片名和年份回答。CyberStream 登录由服务中心处理。
-3. 服务中心还可能挂载其他 MCP 服务。空查询的 `search_tools` 会列出当前 Key 可用的全部服务，传入服务标识可浏览它的工具，操作名为 `服务标识.工具名`。
+1. 初始化 MCP 后，用 `tools/list` 查看当前 Key 可用的全部工具及参数定义。工具名为 `服务标识.工具名`，前缀对应管理员挂载的 MCP 服务。
+2. 用 `tools/call` 直接调用所需工具，参数以 `tools/list` 返回的定义为准，根据实际返回内容回答。上游认证由服务中心处理。
+3. 只需要某一个服务时，可连接 `https://your-vault.example/mcp/服务标识`。工具在单服务入口中使用上游原名，不带前缀。
 
-若 MCP 返回 HTTP 401，检查当前 Agent 的保险柜 Key 配置。若能列出工具但搜不到 CyberStream 或其他服务，请管理员在「管理 API 密钥 → 服务中心」里为这枚 Key 勾选该服务。
+若 MCP 返回 HTTP 401，检查当前 Agent 的保险柜 Key 配置。若工具列表为空或缺少某个服务，先查看 `tools/list` 结果的 `_meta["agent-vault/unavailable"]` 是否说明上游不可用或授权已停用；没有说明时，请管理员在「管理 API 密钥 → 服务中心」里为这枚 Key 勾选该服务。
 
 本 Skill 随 Agent Vault / Servercenter 仓库提供。加密保险柜保存在仓库之外的用户 Agent Vault 数据目录中；操作系统凭据库可用时，数据密钥由该凭据库保管。
 
@@ -25,7 +25,7 @@ Muse、Dot、OpenClaw 等 Agent 使用同一个服务中心入口 `https://pione
 & "<repo>\skills\windows-agent-vault\scripts\agent-vault.ps1" entry list
 ```
 
-安装到个人 Skill 目录后，使用本 Skill 自带的 `scripts/agent-vault.ps1`。安装器或维护者可将本机 Servercenter 检出的绝对路径写入脚本旁的 `vault-project.local`（单行 UTF-8，仅含路径）。在这台开发机上，通过同一个入口选择 Codex 云端配置：
+安装到个人 Skill 目录后，使用本 Skill 自带的 `scripts/agent-vault.ps1`。安装器或维护者可将本机 Servercenter 检出的绝对路径写入脚本旁的 `vault-project.local`（单行 UTF-8，仅含路径）。以 Codex 配置为例：
 
 ```powershell
 & "<Skill目录>\scripts\agent-vault.ps1" sync-client --profile codex status

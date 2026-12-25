@@ -204,7 +204,7 @@ def test_api_key_is_returned_once_and_only_hash_is_persisted(vault_home, fake_ke
     listed = store.list()
 
     assert created["api_key"].startswith("avk_")
-    assert created["permissions"] == {"categories": [], "read": False, "add": False, "delete": False, "skill_categories": [], "skill_upload_categories": [], "service_ids": []}
+    assert created["permissions"] == {"categories": [], "read": False, "add": False, "delete": False, "skill_categories": [], "skill_upload_categories": [], "service_ids": [], "inactive_service_ids": []}
     assert "api_key" not in listed[0]
     assert "key_hash" not in listed[0]
     assert listed[0]["status"] == "active"
@@ -228,27 +228,40 @@ def test_revoked_api_key_no_longer_authenticates(vault_home, fake_keyring) -> No
     assert store.list() == []
 
 
-@pytest.mark.parametrize(("saved", "expected"), [
-    ({"service_operations": ["cyberstream.movies.search"]}, ["cyberstream"]),
-    ({"service_operations": ["unknown"]}, []),
-    ({"service_operations": ["cyberstream.movies.search"], "service_ids": []}, []),
-    ({"service_ids": "cyberstream"}, []),
+@pytest.mark.parametrize(("saved", "inactive"), [
+    ({"service_operations": ["alpha.items.search"]}, []),
+    ({"service_ids": ["beta", "alpha"]}, ["alpha", "beta"]),
+    ({"service_ids": "alpha"}, []),
+    ({"service_ids": ["Not Valid", 3]}, []),
     (["admin"], []),
 ])
-def test_existing_service_grants_are_mapped_on_read_and_rewritten_on_save(
-    vault_home, fake_keyring, saved, expected
-):
+def test_unbound_service_grants_are_kept_but_never_active(vault_home, fake_keyring, saved, inactive):
     store = ApiKeyStore(vault_home)
     store.init()
+    Vault(vault_home).init()
     key = store.create("legacy")
     with sqlite3.connect(store.path) as db:
         db.execute("UPDATE api_keys SET permissions = ? WHERE id = ?", (json.dumps(saved), key["id"]))
-    assert store.authenticate(key["api_key"])["permissions"]["service_ids"] == expected
+    # A new connection with a familiar id must not pick up the old grant.
+    store.services.create("alpha", "Alpha", "https://alpha.example/mcp")
+
+    def check():
+        found = store.authenticate(key["api_key"])
+        assert found["permissions"]["service_ids"] == [] and found["service_grants"] == {}
+        assert found["permissions"]["inactive_service_ids"] == inactive
+
+    check()
     store.update_permissions(key["id"], {})
-    with sqlite3.connect(store.path) as db:
-        updated = json.loads(db.execute("SELECT permissions FROM api_keys WHERE id = ?", (key["id"],)).fetchone()[0])
-    assert updated["service_ids"] == expected
-    assert "service_operations" not in updated
+    check()
+    store.update_permissions(key["id"], {"service_ids": []})
+    check()
+    saved_permissions = store.update_permissions(key["id"], {"service_ids": ["alpha"]})["permissions"]
+    assert saved_permissions["service_ids"] == ["alpha"]
+    remaining = [service for service in inactive if service != "alpha"]
+    assert saved_permissions["inactive_service_ids"] == remaining
+    discarded = store.update_permissions(key["id"], {"discard_inactive_service_ids": remaining})
+    assert discarded["permissions"]["inactive_service_ids"] == []
+    assert discarded["permissions"]["service_ids"] == ["alpha"]
 
 
 def test_legacy_project_fields_are_mapped_to_entries(vault_home, fake_keyring) -> None:
