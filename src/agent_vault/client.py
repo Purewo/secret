@@ -17,10 +17,11 @@ from typing import Any, Sequence
 
 import keyring
 
-from .storage import Vault, VaultError, default_vault_home, validate_entry_id, validate_name
+from .storage import Vault, VaultError, _is_windows, default_vault_home, validate_entry_id, validate_name
 
 CLIENT_DIR_NAME = "Client"
 CLIENT_CONFIG_NAME = "sync.json"
+CLIENT_KEY_NAME = "api.key"
 CLIENT_KEYRING_SERVICE = "agent-vault-sync-client"
 CLIENT_KEYRING_USERNAME = "remote-api-key"
 CLIENT_PROFILE_ENV = "AGENT_VAULT_CLIENT_PROFILE"
@@ -70,6 +71,7 @@ class SyncClient:
         base = Path(home) if home is not None else default_vault_home()
         self.home = base / CLIENT_DIR_NAME if selected_profile == "default" else base / CLIENT_DIR_NAME / "profiles" / selected_profile
         self.config_path = self.home / CLIENT_CONFIG_NAME
+        self.key_path = self.home / CLIENT_KEY_NAME
 
     def configure(self, base_url: str, api_key: str) -> None:
         base_url = base_url.strip().rstrip("/")
@@ -81,8 +83,8 @@ class SyncClient:
         config = {"base_url": base_url, "cursor": 0, "entry_revisions": {}}
         if previous.get("base_url") == base_url and previous.get("reference_aliases"):
             config["reference_aliases"] = previous["reference_aliases"]
+        self._save_api_key(api_key.strip())
         self._save_config(config)
-        keyring.set_password(CLIENT_KEYRING_SERVICE, self.keyring_username, api_key.strip())
 
     def status(self) -> dict[str, Any]:
         config = self._config()
@@ -381,19 +383,43 @@ class SyncClient:
 
     def _api_key(self) -> str | None:
         try:
-            return keyring.get_password(CLIENT_KEYRING_SERVICE, self.keyring_username)
+            stored = keyring.get_password(CLIENT_KEYRING_SERVICE, self.keyring_username)
         except Exception:
+            stored = None
+        if stored or _is_windows():
+            return stored
+        try:
+            return self.key_path.read_text(encoding="utf-8").strip() or None
+        except FileNotFoundError:
             return None
+        except OSError as exc:
+            raise SyncClientError(f"API key file is unreadable: {exc}") from exc
+
+    def _save_api_key(self, api_key: str) -> None:
+        try:
+            keyring.set_password(CLIENT_KEYRING_SERVICE, self.keyring_username, api_key)
+        except Exception as exc:
+            if _is_windows():
+                raise SyncClientError(f"Unable to write Windows Credential Manager: {exc}") from exc
+            # Headless Linux has no keyring; use an owner-only file, as the vault key does.
+            self._write_private(self.key_path, api_key + "\n")
+        else:
+            self.key_path.unlink(missing_ok=True)
 
     def _save_config(self, config: dict[str, Any]) -> None:
+        self._write_private(self.config_path, json.dumps(config, ensure_ascii=False, indent=2))
+
+    def _write_private(self, target: Path, text: str) -> None:
         self.home.mkdir(parents=True, exist_ok=True)
+        if not _is_windows():
+            self.home.chmod(0o700)
         fd, path = tempfile.mkstemp(prefix=".sync-", dir=self.home)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                json.dump(config, stream, ensure_ascii=False, indent=2)
+                stream.write(text)
                 stream.flush()
                 os.fsync(stream.fileno())
-            os.replace(path, self.config_path)
+            os.replace(path, target)
         finally:
             Path(path).unlink(missing_ok=True)
 
@@ -488,6 +514,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             api_key = sys.stdin.read() if args.api_key_stdin else getpass.getpass("API key: ")
             client.configure(args.base_url, api_key)
             print("Sync client configured.")
+            if client.key_path.exists():
+                print(f"No system keyring is available; the API key is stored in {client.key_path} (owner-only).")
         elif args.command == "status":
             print(json.dumps(client.status(), ensure_ascii=False, indent=2))
         elif args.command == "upload-subtitle":

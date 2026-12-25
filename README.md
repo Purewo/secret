@@ -11,6 +11,37 @@ uv sync --dev --python 3.12
 uv run agent-vault init
 ```
 
+## Linux 安装
+
+一条命令完成安装，再运行一次就是升级。脚本会校验 SHA-256，升级前把数据目录备份到旁边的 `AgentVault-backups`（保留最近 5 份）。备份里可能包含解密密钥，请像保险柜本身一样保管。
+
+给 Agent 使用的客户端：
+
+```bash
+curl -fsSL https://github.com/Purewo/secret/releases/latest/download/install.sh | bash -s -- client
+```
+
+也可以同时配好同步，API Key 会提示输入，不会显示在屏幕上：
+
+```bash
+curl -fsSL https://github.com/Purewo/secret/releases/latest/download/install.sh | bash -s -- client --profile lobster --base-url https://your-vault.example
+```
+
+服务端，包含 systemd 托管和开机自启；加上 `--mcp` 会同时托管 MCP 服务中心：
+
+```bash
+curl -fsSL https://github.com/Purewo/secret/releases/latest/download/install.sh | bash -s -- server --mcp
+```
+
+- 普通用户安装到 `~/.local/bin`，使用用户级 systemd；root 安装到 `/usr/local/bin`，使用系统级 systemd。
+- 端口、`--trust-proxy` 等设置写在 `~/.config/agent-vault/web.env`，升级不会覆盖。
+- 发现 `~/.claude` 或 `~/.codex` 时会自动装好 `linux-agent-vault` Skill；其他 Agent 用 `--skill-dir 目录` 指定，不需要时用 `--no-skill`。
+- 访问 GitHub 受限时，先在别的电脑下载 `install.sh` 和 wheel 传上去，再运行 `bash install.sh client --wheel ./agent_vault-版本-py3-none-any.whl`；依赖下载慢时，可以在命令前加 `UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple`。
+- 端口已被占用，或已有手动创建的同名 systemd 服务时，脚本会直接停下，不改动现有部署。
+- 没有系统钥匙串的服务器上，保险柜密钥和客户端 API Key 会保存为仅本人可读的文件（`0600`）。
+
+发布新版本时，需要把 `release/linux/install.sh` 和 wheel、`SHA256SUMS` 一起上传到 Release。
+
 ## Web 管理台
 
 ### 服务中心与 CyberStream
@@ -115,7 +146,7 @@ uv run --no-sync python -m agent_vault.client pull
 uv run --no-sync python -m agent_vault.client push-entry japan_server
 ```
 
-客户端把 Base URL 写入本地 Client 配置，把 API Key 写入独立系统 keyring；本地拉取后的数据由本地保险柜负责读取和环境变量注入。同步失败时会返回服务端的具体原因，例如分类无权限、写入权限不足或版本冲突。
+客户端把 Base URL 写入本地 Client 配置，把 API Key 写入独立系统 keyring（没有 keyring 的 Linux 服务器上写入仅本人可读的 `api.key`）；本地拉取后的数据由本地保险柜负责读取和环境变量注入。同步失败时会返回服务端的具体原因，例如分类无权限、写入权限不足或版本冲突。
 
 多 Agent 在同一台电脑上使用时，为每个 Agent 配置独立客户端 profile，避免覆盖彼此的 API Key。例如：
 
@@ -202,14 +233,7 @@ agent-vault-client --profile lobster backups download BACKUP_ID --version 2026.1
 
 存储上，内容数据使用 SQLite `vault.db`，秘密值仍由 Fernet 加密；API Key 使用独立的 `ApiKeys/api_keys.db` 和独立系统 keyring 密钥，绝不写入内容数据库。首次启动 SQLite 后会从旧 `vault.enc` 自动迁移，旧文件会保留作为迁移来源。
 
-Linux 上也可以直接用 `uv` 安装最新发布版 wheel：
-
-```bash
-uv tool install https://github.com/Purewo/secret/releases/download/v0.5.0/agent_vault-0.5.0-py3-none-any.whl
-agent-vault init
-```
-
-`v0.5.0` 发布包同时包含命令行保险柜、Web 管理台和本地同步客户端，服务端部署与客户端安装使用同一个 wheel；服务端只需额外配置 systemd 或其他进程托管方式。
+Linux 的安装和升级见[「Linux 安装」](#linux-安装)。
 
 面向 Codex / Claude 的 Windows Agent Vault Skill 也随 Release 提供，下载 `agent-vault-windows-skill-0.5.0.zip` 后，将其中的 `windows-agent-vault` 目录放入对应的 skills 目录即可。Skill 只包含调用规则和无凭据脚本，不包含任何本机保险柜数据。
 

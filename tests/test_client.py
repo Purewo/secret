@@ -81,3 +81,28 @@ def test_legacy_references_round_trip_without_moving_either_password(vault_home,
     assert c._config_required()["cursor"] == 4
     c.configure("https://example.test", "rotated-example-key")
     assert c._config_required()["reference_aliases"] == cfg["reference_aliases"]
+
+
+def test_headless_linux_keeps_each_profile_key_in_a_private_file(vault_home, monkeypatch) -> None:
+    import pytest
+
+    from agent_vault import client as module
+    from agent_vault.client import SyncClientError
+
+    def no_keyring(*_args):
+        raise RuntimeError("no keyring backend")
+
+    monkeypatch.setattr(module.keyring, "get_password", no_keyring)
+    monkeypatch.setattr(module.keyring, "set_password", no_keyring)
+    monkeypatch.setattr(module, "_is_windows", lambda: False)
+    first, second = SyncClient(vault_home, profile="one"), SyncClient(vault_home, profile="two")
+    first.configure("https://vault.example", "avk_one")
+    second.configure("https://vault.example", "avk_two")
+    assert (first._api_key(), second._api_key()) == ("avk_one", "avk_two")
+    assert first.status()["configured"] is True
+    assert "avk_one" not in first.config_path.read_text(encoding="utf-8")
+
+    monkeypatch.setattr(module, "_is_windows", lambda: True)
+    with pytest.raises(SyncClientError, match="Credential Manager"):
+        SyncClient(vault_home, profile="three").configure("https://vault.example", "avk_three")
+    assert not (vault_home / "Client" / "profiles" / "three").exists()
