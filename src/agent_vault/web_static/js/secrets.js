@@ -5,7 +5,7 @@ function allSecrets() {
   const assigned = state.snapshot.entries.flatMap((entry) =>
     entry.variables.map((record) => ({ ...record, entryLabel: entry.id, entryId: entry.id })),
   );
-  const unassigned = state.snapshot.unassigned.map((record) => ({ ...record, entryLabel: "待整理", entryId: null }));
+  const unassigned = state.snapshot.unassigned.map((record) => ({ ...record, entryLabel: "独立变量", entryId: null }));
   return [...assigned, ...unassigned].sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -13,7 +13,7 @@ function renderSecrets() {
   const container = document.querySelector("#secretList");
   const query = state.query.toLocaleLowerCase("zh-CN");
   const searching = Boolean(query);
-  const source = searching ? allSecrets() : state.snapshot.unassigned.map((record) => ({ ...record, entryLabel: "待整理", entryId: null }));
+  const source = searching ? allSecrets() : state.snapshot.unassigned.map((record) => ({ ...record, entryLabel: "独立变量", entryId: null }));
   const matches = source.filter((record) => {
     if (!searching) return true;
     return `${record.field_name || ""} ${record.name} ${record.note || ""} ${record.entryLabel} ${(record.tags || []).join(" ")}`
@@ -21,19 +21,19 @@ function renderSecrets() {
       .includes(query);
   });
   const records = searching ? matches.slice(0, 50) : matches;
-  document.querySelector("#lookupTitle").textContent = searching ? "检索结果" : "待整理变量";
+  document.querySelector("#lookupTitle").textContent = searching ? "检索结果" : "独立变量";
   document.querySelector("#lookupDescription").textContent = searching
     ? `正在查找与“${state.query}”有关的变量。`
-    : "这些变量尚未归入任何资源，值得顺手整理一下。";
+    : "单独保存、不属于任何条目的变量。";
   document.querySelector("#lookupCount").textContent = matches.length > records.length
     ? `前 ${records.length} / 共 ${matches.length} 条`
     : `${records.length} 条`;
   container.replaceChildren();
   if (!records.length) {
     container.append(emptyState(
-      searching ? "没有匹配的变量" : "已经整理得很干净",
-      searching ? "换个变量名、资源名、公开备注或标签试试。" : "目前没有尚未归类的秘密变量。",
-      false,
+      searching ? "没有匹配的变量" : "还没有独立变量",
+      searching ? "换个变量名、资源名、公开备注或标签试试。" : "不想建条目时，可以直接添加一个变量。",
+      !searching,
       true,
     ));
     return;
@@ -71,7 +71,15 @@ function renderSecrets() {
       copy.type = "button";
       copy.setAttribute("aria-label", `复制 ${record.name}`);
       copy.addEventListener("click", () => copySecretValue(record.name, copy));
-      actions.append(reveal, copy);
+      const edit = createElement("button", "btn btn--sm", "修改");
+      edit.type = "button";
+      edit.setAttribute("aria-label", `修改 ${record.name}`);
+      edit.addEventListener("click", () => openSecretEditor(record, edit));
+      const remove = createElement("button", "btn btn--sm btn--danger-soft", "删除");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `删除 ${record.name}`);
+      remove.addEventListener("click", () => deleteStandaloneSecret(record.name));
+      actions.append(reveal, copy, edit, remove);
     }
     row.append(name, entry, tags, date, actions);
     container.append(row);
@@ -80,7 +88,7 @@ function renderSecrets() {
 
 function populateEntrySelect(selectedId = "") {
   secretEntrySelect.replaceChildren();
-  const none = new Option("暂不归类", "");
+  const none = new Option("不归入条目，单独保存", "");
   secretEntrySelect.append(none);
   (state.snapshot?.entries || []).forEach((entry) => {
     secretEntrySelect.append(new Option(`${entry.id} · ${entry.description}`, entry.id));
@@ -88,7 +96,44 @@ function populateEntrySelect(selectedId = "") {
   secretEntrySelect.value = selectedId;
 }
 
+function setSecretDialogMode(editingName) {
+  state.editingSecretName = editingName;
+  document.querySelector("#secretDialogTitle").textContent = editingName ? "修改变量" : "添加变量";
+  document.querySelector("#secretEntryField").hidden = Boolean(editingName);
+  secretForm.elements.name.readOnly = Boolean(editingName);
+}
+
+async function openSecretEditor(record, button) {
+  button.disabled = true;
+  try {
+    const payload = await requestSecretValue(record.name);
+    openSecretDialog();
+    setSecretDialogMode(record.name);
+    secretForm.elements.name.value = record.name;
+    secretForm.elements.value.value = payload.value;
+    secretForm.elements.note.value = record.note || "";
+    secretForm.elements.tags.value = (record.tags || []).join(", ");
+    payload.value = "";
+  } catch (error) {
+    toast("打开编辑失败", error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function deleteStandaloneSecret(name) {
+  if (!confirm(`永久删除变量 ${name}？`)) return;
+  try {
+    await api(`/api/secrets/${encodeURIComponent(name)}`, { method: "DELETE" });
+    await loadSnapshot();
+    toast("变量已删除", `${name} 已从保险柜移除。`);
+  } catch (error) {
+    toast("删除失败", error.message, "error");
+  }
+}
+
 function openSecretDialog(entryId = "") {
+  setSecretDialogMode(null);
   secretForm.reset();
   clearFormError(secretForm);
   secretValue.classList.add("is-masked");
@@ -168,20 +213,32 @@ secretForm.addEventListener("submit", async (event) => {
     const variableName = secretForm.elements.name.value.trim();
     const field = {name: variableName, value: secretForm.elements.value.value,
       tags: normalizeTags(secretForm.elements.tags.value), note: secretForm.elements.note.value.trim()};
-    const entry = secretForm.elements.entry.value;
+    const editing = state.editingSecretName;
+    const entry = editing ? "" : secretForm.elements.entry.value;
+    if (!editing && !entry && allSecrets().some((record) => record.name.toLowerCase() === variableName.toLowerCase())) {
+      throw new Error(`变量 ${variableName} 已存在，请换个名字。`);
+    }
     await api(entry ? "/api/entries/fields" : "/api/secrets", {
       method: "POST",
       body: JSON.stringify(entry ? {entry, fields: [field]} : field),
     });
     closeDialog(secretDialog);
     await loadSnapshot();
-    toast("秘密已加密保存", `${variableName} 已安全写入保险柜。`);
+    if (!editing && !entry) {
+      updateSearch("", null);
+      navigate("secrets");
+    }
+    toast(editing ? "变量已更新" : "变量已加密保存", `${variableName} 已安全写入保险柜。`);
   } catch (error) {
     showFormError(secretForm, error.message);
   } finally {
     setLoading(button, false);
   }
 });
+
+document.querySelectorAll("[data-open-secret]").forEach((button) => button.addEventListener("click", () => openSecretDialog()));
+
+secretDialog.addEventListener("close", () => secretForm.reset());
 
 document.querySelector("[data-toggle-secret]").addEventListener("click", (event) => {
   const reveal = secretValue.classList.toggle("is-masked") === false;

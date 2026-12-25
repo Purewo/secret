@@ -18,6 +18,7 @@ from .storage import (
     VaultError,
     _is_windows,
     default_vault_home,
+    entry_reference_prefix,
     validate_category_id,
     validate_entry_id,
     validate_name,
@@ -123,7 +124,7 @@ class SQLiteVault:
 
     @staticmethod
     def _new_reference(connection, entry, label):
-        prefix = entry.replace("-", "_") + "_" + label
+        prefix = entry_reference_prefix(entry) + "_" + label
         ref = prefix[:128]
         while connection.execute("SELECT 1 FROM records WHERE name=? COLLATE NOCASE", (ref,)).fetchone():
             ref = prefix[:111] + "_" + secrets.token_hex(8)

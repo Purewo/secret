@@ -209,7 +209,7 @@ function emptyState(title, copy, showButton, secret = false) {
   const card = createElement("div", "empty-state");
   card.append(iconTile(secret ? "key" : "folder"), createElement("strong", "", title), createElement("p", "", copy));
   if (showButton) {
-    const button = createElement("button", "btn btn--primary", secret ? "添加秘密" : "创建条目");
+    const button = createElement("button", "btn btn--primary", secret ? "添加变量" : "创建条目");
     button.prepend(icon("plus"));
     button.type = "button";
     button.addEventListener("click", () => secret ? openSecretDialog() : openEntryDialog());

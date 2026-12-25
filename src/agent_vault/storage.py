@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -20,7 +21,8 @@ VAULT_HOME_ENV = "AGENT_VAULT_HOME"
 KEY_FILE_NAME = "vault.key"
 VAULT_VERSION = 1
 NAME_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
-ENTRY_ID_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9_-]*\Z")
+# Any language. Starts with a letter or digit; no slashes, because ids appear in URL paths.
+ENTRY_ID_PATTERN = re.compile(r"[^\W_](?:[\w .·()（）-]*[\w)）])?\Z")
 CATEGORY_ID_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9_-]*\Z")
 
 
@@ -57,8 +59,17 @@ def validate_name(name: str) -> str:
 
 def validate_entry_id(entry_id: str) -> str:
     if not ENTRY_ID_PATTERN.fullmatch(entry_id):
-        raise VaultError("Invalid entry id. Use [A-Za-z][A-Za-z0-9_-]*.")
+        raise VaultError("条目名称无效：请以文字或数字开头，可使用中英文、数字、空格、下划线、连字符、点和括号。")
     return entry_id
+
+
+def entry_reference_prefix(entry_id: str) -> str:
+    """Return an environment-safe prefix for variables generated inside an entry."""
+    if re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", entry_id):
+        return entry_id.replace("-", "_")
+    readable = re.sub(r"[^A-Za-z0-9]+", "_", entry_id).strip("_")
+    digest = hashlib.sha256(entry_id.encode("utf-8")).hexdigest()[:8]
+    return "_".join(part for part in ("entry", readable, digest) if part)
 
 
 def validate_category_id(category_id: str) -> str:

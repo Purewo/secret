@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from http import HTTPStatus
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from ..storage import VaultError
 from .base import ApiError, RequestPrincipal, RouteBase, route
@@ -29,7 +29,7 @@ class SyncRoutes(RouteBase):
     def push_entry(self, path: str, principal: RequestPrincipal) -> None:
         self._require_api_key_principal(principal)
         self._require_api_permission(principal, "add")
-        entry_id = path[len("/api/v1/entries/") : -len("/push")].strip("/")
+        entry_id = unquote(path[len("/api/v1/entries/") : -len("/push")].strip("/"))
         payload = self._read_json()
         payload["id"] = entry_id
         self._send_json(HTTPStatus.OK, self._sync_push(principal, {"entries": [payload]}))
@@ -37,7 +37,7 @@ class SyncRoutes(RouteBase):
     @route("DELETE", r"/api/v1/entries/.*")
     def delete_synced_entry(self, path: str, principal: RequestPrincipal) -> None:
         self._require_api_key_principal(principal)
-        entry_id = path[len("/api/v1/entries/") :].strip("/")
+        entry_id = unquote(path[len("/api/v1/entries/") :].strip("/"))
         if not entry_id:
             raise ApiError(HTTPStatus.BAD_REQUEST, "条目 ID 不能为空。")
         entry = self.server.vault.get_entry(entry_id)

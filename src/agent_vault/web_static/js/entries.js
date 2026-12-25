@@ -175,6 +175,9 @@ entryForm.addEventListener("submit", async (event) => {
   const template = entryTemplate.value;
   let templateSecrets;
   try {
+    if (!state.editingEntryId && state.snapshot?.entries.some((entry) => entry.id === entryId)) {
+      throw new Error(`已有名为“${entryId}”的条目，请换个名称。`);
+    }
     templateSecrets = collectAccountTemplateSecrets(entryId);
     await api("/api/entries", {
       method: "POST",

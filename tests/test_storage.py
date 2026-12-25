@@ -305,3 +305,21 @@ def test_non_windows_falls_back_to_restricted_key_file(
         assert vault.home.stat().st_mode & 0o777 == 0o700
     assert b"super-secret-value" not in vault.path.read_bytes()
     assert vault.get_secret("server_password")["value"] == "super-secret-value"
+
+
+def test_entry_names_support_chinese_with_environment_safe_references(vault_home, fake_keyring) -> None:
+    vault = Vault()
+    vault.init()
+    field = {"name": "password", "value": "test-only", "note": "", "tags": [], "reference": ""}
+    for name in ("日本服务器", "公司邮箱（主账号）", "2号机 Tokyo"):
+        assert vault.set_entry(name, "说明")["id"] == name
+        reference = vault.save_entry_fields(name, [field])[0]["name"]
+        assert reference.isascii() and reference.isidentifier()
+    assert len(vault.list_records()) == 3
+
+    vault.set_entry("old-server", "existing ids keep their references")
+    assert vault.save_entry_fields("old-server", [field])[0]["name"] == "old_server_password"
+
+    for name in ("", " 空格", "空格 ", "a/b", "..", "_x", "换\n行"):
+        with pytest.raises(VaultError):
+            vault.set_entry(name, "说明")

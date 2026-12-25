@@ -224,7 +224,10 @@
               <h1>你好，今天也要<span>稳稳当当</span>。</h1>
               <p>秘密无需被看见，也能在需要的时候可靠工作。</p>
             </div>
-            <button id="newEntryButton" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>添加条目</button>
+            <div class="page-title-actions">
+              <button class="btn" type="button" data-open-secret><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg>添加变量</button>
+              <button id="newEntryButton" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>添加条目</button>
+            </div>
           </div>
 
           <div class="metric-grid">
@@ -242,10 +245,10 @@
             </article>
             <button id="unassignedCard" class="metric-card metric-card--yellow metric-card--action" type="button">
               <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg></span>
-              <span class="metric-card__label">待整理</span>
+              <span class="metric-card__label">独立变量</span>
               <strong id="unassignedMetric">0</strong>
-              <small>未归属任何条目</small>
-              <span class="metric-card__action">去整理<svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
+              <small>不属于任何条目</small>
+              <span class="metric-card__action">查看<svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
             </button>
           </div>
 
@@ -267,7 +270,8 @@
             <div><h1>资源条目</h1><p>用清晰的条目收纳一组相关秘密。</p></div>
             <div class="page-title-actions">
               <button id="manageCategoriesButton" class="btn"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>整理分类</button>
-            <button class="btn btn--primary" data-open-entry><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>添加条目</button>
+              <button class="btn" type="button" data-open-secret><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg>添加变量</button>
+              <button class="btn btn--primary" data-open-entry><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>添加条目</button>
             </div>
           </div>
           <div>
@@ -297,6 +301,7 @@
         <div id="secretsSection" class="page-section">
           <div class="page-title-row">
             <div><h1>变量检索</h1><p>需要时再查，不再把数百条变量全部铺在页面上。</p></div>
+            <button class="btn btn--primary" type="button" data-open-secret><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>添加变量</button>
           </div>
 
           <div class="callout lookup-hero">
@@ -313,7 +318,7 @@
           </div>
 
           <div class="lookup-heading">
-            <div><h2 id="lookupTitle">待整理变量</h2><p id="lookupDescription">这些变量尚未归入任何资源，值得顺手整理一下。</p></div>
+            <div><h2 id="lookupTitle">独立变量</h2><p id="lookupDescription">单独保存、不属于任何条目的变量。</p></div>
             <span id="lookupCount" class="badge">0 条</span>
           </div>
 
@@ -412,7 +417,7 @@
         <button type="button" class="icon-button" data-close-dialog aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </div>
       <div class="modal-body">
-        <label id="entryIdField" class="field"><span>条目标识 <b>必填</b></span><span class="input-wrap"><input name="id" autocomplete="off" placeholder="例如 japan_server" pattern="[A-Za-z][A-Za-z0-9_\-]*" maxlength="80" required></span><small>以字母开头，可使用字母、数字、下划线和连字符</small></label>
+        <label id="entryIdField" class="field"><span>条目名称 <b>必填</b></span><span class="input-wrap"><input name="id" autocomplete="off" placeholder="例如 日本服务器" pattern="[\p{L}\p{N}]([\p{L}\p{N}_ .·\(\)（）\-]*[\p{L}\p{N}_\)）])?" title="以文字或数字开头，可使用中英文、数字、空格、下划线、连字符、点和括号" maxlength="80" required></span><small>中文、英文、数字都可以；创建后暂不能改名</small></label>
         <label id="entryDescriptionField" class="field"><span>一句话描述 <b data-entry-description-required>必填</b></span><span class="input-wrap"><input name="description" autocomplete="off" placeholder="例如 日本区域的生产服务器" maxlength="240" required></span></label>
         <label id="entryCategoryField" class="field"><span>资源分类</span><span class="input-wrap"><select id="entryCategory" name="category"><option value="__other__">其他（默认）</option></select></span><small>之后也可以在资源详情或“整理分类”里修改</small></label>
         <label id="entryTagsField" class="field"><span>标签</span><span class="input-wrap"><input name="tags" autocomplete="off" placeholder="server, japan, production" maxlength="240"></span><small>用逗号分隔，方便之后快速筛选</small></label>
@@ -436,15 +441,15 @@
     <form id="secretForm" method="dialog" novalidate autocomplete="off">
       <div class="modal-head">
         <div class="tile tile--blue"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg></div>
-        <div><h2>添加秘密变量</h2></div>
+        <div><h2 id="secretDialogTitle">添加变量</h2></div>
         <button type="button" class="icon-button" data-close-dialog aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </div>
       <div class="modal-body modal-body--grid">
-        <label class="field field--wide"><span>变量名 <b>必填</b></span><span class="input-wrap"><input name="name" autocomplete="off" placeholder="例如 server_password" pattern="[A-Za-z_][A-Za-z0-9_]*" maxlength="128" required></span><small>保存后，代理会用这个名字把秘密注入环境变量</small></label>
-        <label class="field field--wide"><span>秘密值 <b>必填</b></span><span class="input-wrap"><textarea id="secretValue" name="value" rows="3" placeholder="粘贴密码、Token 或密钥内容" required spellcheck="false"></textarea><button type="button" class="peek-button" data-toggle-secret aria-label="显示秘密值"><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg></button></span><small>该值将加密落盘，保存后页面不会再次展示</small></label>
-        <label class="field"><span>所属资源</span><span class="input-wrap"><select id="secretEntry" name="entry"><option value="">暂不归类</option></select></span></label>
+        <label class="field field--wide"><span>变量名 <b>必填</b></span><span class="input-wrap"><input name="name" autocomplete="off" placeholder="例如 server_password" pattern="[A-Za-z_][A-Za-z0-9_]*" title="只能使用英文字母、数字和下划线，且不能以数字开头" maxlength="128" required></span><small>会作为环境变量名使用，只能用英文、数字和下划线；中文说明请写在备注里</small></label>
+        <label class="field field--wide"><span>秘密值 <b>必填</b></span><span class="input-wrap"><textarea id="secretValue" name="value" rows="3" placeholder="粘贴密码、Token 或密钥内容" required spellcheck="false"></textarea><button type="button" class="peek-button" data-toggle-secret aria-label="显示秘密值"><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg></button></span><small>加密保存，页面上默认隐藏</small></label>
+        <label id="secretEntryField" class="field"><span>所属条目</span><span class="input-wrap"><select id="secretEntry" name="entry"><option value="">不归入条目，单独保存</option></select></span></label>
         <label class="field"><span>标签</span><span class="input-wrap"><input name="tags" autocomplete="off" placeholder="ssh, production"></span></label>
-        <label class="field field--wide"><span>公开备注</span><span class="input-wrap"><input name="note" autocomplete="off" placeholder="不要在这里填写秘密内容" maxlength="240"></span></label>
+        <label class="field field--wide"><span>公开备注</span><span class="input-wrap"><input name="note" autocomplete="off" placeholder="例如 公司邮箱的授权码（不要填写秘密内容）" maxlength="240"></span></label>
         <p class="form-message field--wide" data-form-error role="alert"></p>
       </div>
       <div class="modal-foot"><button type="button" class="btn btn--ghost" data-close-dialog>取消</button><button class="btn btn--primary" type="submit"><span>加密保存</span></button></div>

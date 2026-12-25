@@ -93,7 +93,7 @@ function hydrateAccountEntryCard(card, parts, accountValue) {
 }
 
 function accountEntryId(value) {
-  const normalized = String(value || "").trim().toLocaleLowerCase("en-US").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const normalized = String(value || "").trim().toLocaleLowerCase("en-US").replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "");
   return `account_${normalized || "entry"}`.slice(0, 80);
 }
 
@@ -158,8 +158,17 @@ function addAccountCustomField() {
   keyInput.focus();
 }
 
+// Variable names become environment variables, so names in other scripts get a stable ASCII prefix.
+function entryReferencePrefix(entryId) {
+  if (/^[A-Za-z][A-Za-z0-9_-]*$/.test(entryId)) return entryId.replace(/-/g, "_");
+  const readable = entryId.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  let hash = 0x811c9dc5;
+  for (const char of entryId) hash = Math.imul(hash ^ char.codePointAt(0), 0x01000193) >>> 0;
+  return ["entry", readable, hash.toString(16).padStart(8, "0")].filter(Boolean).join("_");
+}
+
 function templateVariableName(entryId, key) {
-  return `${entryId.replace(/-/g, "_")}_${key}`;
+  return `${entryReferencePrefix(entryId)}_${key}`;
 }
 
 function collectAccountTemplateSecrets(entryId) {

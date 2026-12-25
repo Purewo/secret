@@ -1160,3 +1160,36 @@ def test_index_loads_every_split_asset(vault_home, fake_keyring) -> None:
             assert content_type.startswith("text/css" if asset.endswith(".css") else "text/javascript")
         for missing in ("/js/missing.js", "/js/../index.html", "/css/", "/__init__.py", "/js/..%2f__init__.py"):
             assert fetch(address, missing)[0] == 404
+
+
+def test_chinese_entry_syncs_and_deletes_through_encoded_paths(vault_home, fake_keyring) -> None:
+    vault = Vault()
+    vault.init()
+    with running_web_server() as address:
+        cookie, csrf_token = login(address)
+        _, created, _ = request_json(
+            address, "POST", "/api/api-keys", {"name": "chinese"}, cookie=cookie, csrf_token=csrf_token,
+        )
+        key = created["api_key"]
+        status, _, _ = request_json(
+            address, "POST", f"/api/api-keys/{key['id']}/permissions",
+            {"categories": ["__all__"], "read": True, "add": True, "delete": True},
+            cookie=cookie, csrf_token=csrf_token,
+        )
+        assert status == 200
+        client = SyncClient(vault_home / "chinese-client")
+        client.configure(f"http://{address[0]}:{address[1]}", key["api_key"])
+        client.vault.init()
+        client.vault.set_entry("日本服务器 1", "说明")
+        client.vault.set_secret("jp_password", "test-only", entry="日本服务器 1")
+        assert client.push_entry("日本服务器 1")["results"][0]["ok"] is True
+        assert vault.get_entry("日本服务器 1")["records"][0]["name"] == "jp_password"
+
+        client.pull()
+        status, _, _ = request_json(
+            address, "DELETE", "/api/v1/entries/%E6%97%A5%E6%9C%AC%E6%9C%8D%E5%8A%A1%E5%99%A8%201",
+            authorization=f"Bearer {key['api_key']}",
+        )
+        assert status == 200
+        client.pull()
+        assert client.vault.list_entries() == []
