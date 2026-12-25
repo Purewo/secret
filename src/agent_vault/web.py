@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import secrets
@@ -162,8 +163,11 @@ class VaultWebServer(ThreadingHTTPServer):
         api_keys: ApiKeyStore,
         username: str,
         password: str,
+        *,
+        trust_proxy: bool = False,
     ) -> None:
         self.vault = vault
+        self.trust_proxy = trust_proxy
         self.api_keys = api_keys
         self.skills = SkillStore(vault.home)
         self.skills.init()
@@ -182,13 +186,13 @@ class VaultWebServer(ThreadingHTTPServer):
     def login_allowed(self, client_ip: str) -> bool:
         now = time.monotonic()
         with self.state_lock:
-            attempts = [
-                attempt
-                for attempt in self.failed_logins.get(client_ip, [])
-                if now - attempt < LOGIN_WINDOW_SECONDS
-            ]
-            self.failed_logins[client_ip] = attempts
-            return len(attempts) < LOGIN_ATTEMPTS_PER_WINDOW
+            # Drop every expired address, so rotating clients cannot grow the table forever.
+            self.failed_logins = {
+                address: recent
+                for address, attempts in self.failed_logins.items()
+                if (recent := [attempt for attempt in attempts if now - attempt < LOGIN_WINDOW_SECONDS])
+            }
+            return len(self.failed_logins.get(client_ip, [])) < LOGIN_ATTEMPTS_PER_WINDOW
 
     def record_failed_login(self, client_ip: str) -> None:
         with self.state_lock:
@@ -393,7 +397,7 @@ class VaultWebHandler(BaseHTTPRequestHandler):
                     raise ApiError(HTTPStatus.BAD_REQUEST, f"新密码至少需要 {MIN_PASSWORD_LENGTH} 个字符。")
                 if new_password != confirm_password:
                     raise ApiError(HTTPStatus.BAD_REQUEST, "两次输入的新密码不一致。")
-                client_ip = self.client_address[0]
+                client_ip = self._client_ip()
                 if not self.server.login_allowed(client_ip):
                     raise ApiError(HTTPStatus.TOO_MANY_REQUESTS, "尝试次数过多，请稍后再试。")
                 try:
@@ -788,8 +792,23 @@ class VaultWebHandler(BaseHTTPRequestHandler):
         except ServiceNotFound as exc:
             raise ApiError(HTTPStatus.NOT_FOUND, str(exc)) from None
 
+    def _client_ip(self) -> str:
+        """Identify the client for rate limiting; X-Real-IP counts only from a trusted local proxy."""
+        address = ipaddress.ip_address(self.client_address[0])
+        if self.server.trust_proxy and address.is_loopback:
+            try:
+                address = ipaddress.ip_address(self.headers.get("X-Real-IP", "").strip())
+            except ValueError:
+                pass  # Fall back to the shared proxy address, which stays rate limited.
+        if address.version == 6:
+            if address.ipv4_mapped:
+                return str(address.ipv4_mapped)
+            # One IPv6 client usually controls a whole /64.
+            return str(ipaddress.ip_network((int(address), 64), strict=False))
+        return str(address)
+
     def _handle_login(self) -> None:
-        client_ip = self.client_address[0]
+        client_ip = self._client_ip()
         if not self.server.login_allowed(client_ip):
             raise ApiError(HTTPStatus.TOO_MANY_REQUESTS, "尝试次数过多，请稍后再试。")
 
@@ -1312,6 +1331,7 @@ def build_server(
     vault: Vault | None = None,
     username: str | None = None,
     password: str | None = None,
+    trust_proxy: bool = False,
 ) -> VaultWebServer:
     selected_vault = vault or Vault()
     selected_vault.init()
@@ -1321,13 +1341,20 @@ def build_server(
     selected_password = password or os.environ.get("AGENT_VAULT_WEB_PASSWORD", DEFAULT_PASSWORD)
     if not selected_username or not selected_password:
         raise VaultError("Web username and password cannot be empty.")
-    return VaultWebServer((host, port), selected_vault, selected_api_keys, selected_username, selected_password)
+    return VaultWebServer((host, port), selected_vault, selected_api_keys, selected_username, selected_password,
+                          trust_proxy=trust_proxy)
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run the local Agent Vault web console.")
     parser.add_argument("--host", default=DEFAULT_HOST, help=f"Bind address. Default: {DEFAULT_HOST}")
     parser.add_argument("--port", default=DEFAULT_PORT, type=int, help=f"Listen port. Default: {DEFAULT_PORT}")
+    parser.add_argument(
+        "--trust-proxy",
+        action="store_true",
+        default=os.environ.get("AGENT_VAULT_WEB_TRUST_PROXY") == "1",
+        help="Rate limit logins by X-Real-IP from a local reverse proxy that always overwrites this header.",
+    )
     parser.add_argument("--open", action="store_true", help="Open the console in the default browser.")
     return parser
 
@@ -1335,7 +1362,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        server = build_server(args.host, args.port)
+        server = build_server(args.host, args.port, trust_proxy=args.trust_proxy)
     except (OSError, VaultError) as exc:
         print(f"error: {exc}")
         return 1

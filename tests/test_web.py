@@ -18,8 +18,8 @@ from agent_vault.web import DEFAULT_PORT, build_server
 
 
 @contextmanager
-def running_web_server() -> Iterator[tuple[str, int]]:
-    server = build_server("127.0.0.1", 0, vault=Vault(), username="admin", password="123456")
+def running_web_server(**options: Any) -> Iterator[tuple[str, int]]:
+    server = build_server("127.0.0.1", 0, vault=Vault(), username="admin", password="123456", **options)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -1102,3 +1102,34 @@ def test_memory_backup_api_rejects_invalid_archive_and_requires_api_key(vault_ho
         status, payload, _ = upload_memory_backup(address, bearer, b"invalid", name="Bad", version="1", filename="bad.zip")
         assert status == 400
         assert "ZIP" in payload["error"]
+
+
+def attempt_login(address, password: str, real_ip: str | None = None) -> int:
+    connection = http.client.HTTPConnection(*address, timeout=5)
+    headers = {"Content-Type": "application/json"}
+    if real_ip is not None:
+        headers["X-Real-IP"] = real_ip
+    connection.request("POST", "/api/login", json.dumps({"username": "admin", "password": password}), headers)
+    response = connection.getresponse()
+    response.read()
+    connection.close()
+    return response.status
+
+
+def test_trusted_proxy_limits_logins_per_client(vault_home, fake_keyring) -> None:
+    with running_web_server(trust_proxy=True) as address:
+        assert [attempt_login(address, "wrong", "203.0.113.9") for _ in range(9)] == [401] * 8 + [429]
+        assert attempt_login(address, "123456", "203.0.113.9") == 429
+        assert attempt_login(address, "123456", "198.51.100.7") == 200
+        # Addresses inside one IPv6 /64 share a limit.
+        assert [attempt_login(address, "wrong", f"2001:db8::{i:x}") for i in range(1, 10)] == [401] * 8 + [429]
+        assert attempt_login(address, "123456", "2001:db8:0:1::1") == 200
+        # Missing or malformed values fall back to the proxy address and stay limited.
+        assert [attempt_login(address, "wrong", ip) for ip in [None, "junk"] * 4] == [401] * 8
+        assert attempt_login(address, "wrong") == 429
+
+
+def test_untrusted_real_ip_header_cannot_bypass_login_limit(vault_home, fake_keyring) -> None:
+    with running_web_server() as address:
+        statuses = [attempt_login(address, "wrong", f"203.0.113.{i}") for i in range(9)]
+        assert statuses == [401] * 8 + [429]
