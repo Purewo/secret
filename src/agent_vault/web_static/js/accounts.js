@@ -185,9 +185,14 @@ function collectAccountTemplateSecrets(entryId) {
     const value = row.querySelector("[data-template-field-value]").value;
     fields.push({ key, value, note: key });
   });
+  const editing = state.snapshot?.entries.find((entry) => entry.id === state.editingEntryId);
+  const stored = editing && accountTemplateParts(editing);
+  const storedNames = stored
+    ? { account: stored.account.name, password: stored.password.name, "2fa": stored.twoFactor?.name }
+    : {};
   const names = new Set();
   const secrets = fields.map((field) => {
-    const name = templateVariableName(entryId, field.key);
+    const name = storedNames[field.key] || templateVariableName(entryId, field.key);
     if (field.key !== "2fa" && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(field.key)) {
       throw new Error("其他信息名称只能使用字母、数字和下划线，并且不能以数字开头。");
     }

@@ -67,6 +67,11 @@ def build_parser() -> argparse.ArgumentParser:
     entry_set_parser.add_argument("--tag", action="append", default=[], help="Visible tag. Can be passed multiple times.")
     entry_set_parser.set_defaults(func=cmd_entry_set)
 
+    entry_rename_parser = entry_subparsers.add_parser("rename", help="Rename an entry; its variable names stay the same.")
+    entry_rename_parser.add_argument("entry_id", help="Current entry id.")
+    entry_rename_parser.add_argument("new_id", help="New entry id.")
+    entry_rename_parser.set_defaults(func=cmd_entry_rename)
+
     entry_list_parser = entry_subparsers.add_parser("list", help="List all entries and visible descriptions.")
     entry_list_parser.set_defaults(func=cmd_entry_list)
 
@@ -159,6 +164,12 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
 def cmd_entry_set(args: argparse.Namespace) -> int:
     entry = Vault().set_entry(args.entry_id, args.description, tags=args.tag)
     print(f"Saved entry {entry['id']}.")
+    return 0
+
+
+def cmd_entry_rename(args: argparse.Namespace) -> int:
+    entry = Vault().rename_entry(args.entry_id, args.new_id)
+    print(f"Renamed entry {args.entry_id} to {entry['id']}.")
     return 0
 
 

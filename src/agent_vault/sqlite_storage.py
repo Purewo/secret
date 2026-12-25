@@ -244,6 +244,33 @@ class SQLiteVault:
             self._record_change(connection, "entry", entry_id, "upsert", None, effective_category or "__other__")
             return self._entry_from_row(connection.execute("SELECT * FROM entries WHERE id = ?", (entry_id,)).fetchone())
 
+    def rename_entry(self, entry_id: str, new_id: str) -> dict[str, Any]:
+        """Rename an entry. Its variables keep their names, so scripts keep working."""
+        entry_id, new_id = validate_entry_id(entry_id), validate_entry_id(new_id)
+        with self._lock(), self._connect() as connection:
+            self._create_schema(connection)
+            entry = connection.execute("SELECT category FROM entries WHERE id = ?", (entry_id,)).fetchone()
+            if entry is None:
+                raise VaultError(f"Entry '{entry_id}' not found.")
+            if new_id != entry_id:
+                if connection.execute("SELECT 1 FROM entries WHERE id = ?", (new_id,)).fetchone():
+                    raise VaultError(f"已有名为“{new_id}”的条目，请换个名称。")
+                category = entry["category"] or "__other__"
+                connection.execute(
+                    "INSERT INTO entries(id, description, tags, category, created_at, updated_at) "
+                    "SELECT ?, description, tags, category, created_at, ? FROM entries WHERE id = ?",
+                    (new_id, utc_now(), entry_id),
+                )
+                records = connection.execute("SELECT name FROM records WHERE entry = ?", (entry_id,)).fetchall()
+                connection.execute("UPDATE records SET entry = ? WHERE entry = ?", (new_id, entry_id))
+                connection.execute("DELETE FROM entries WHERE id = ?", (entry_id,))
+                # Clients see the new entry with its variables, then the old name as deleted.
+                self._record_change(connection, "entry", new_id, "upsert", None, category)
+                for record in records:
+                    self._record_change(connection, "record", record["name"], "upsert", new_id, category)
+                self._record_change(connection, "entry", entry_id, "delete", None, category)
+            return self._entry_from_row(connection.execute("SELECT * FROM entries WHERE id = ?", (new_id,)).fetchone())
+
     def set_category(self, category_id: str, name: str, color: str = "mint") -> dict[str, Any]:
         category_id = validate_category_id(category_id)
         name = " ".join(name.split())

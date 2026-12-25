@@ -296,6 +296,7 @@ uv run agent-vault doctor
 - 不要把 `get --reveal` 的输出粘贴进聊天、日志、README、测试快照或提交信息。
 - 使用 `run` 时，子命令也不应打印敏感环境变量本身。
 - 条目名称支持中文、英文、数字、空格和 `_ - . · ( )`，需以文字或数字开头；在命令行里使用含空格的名称时要加引号。服务器和所有同步客户端都要更新到支持中文条目的版本，旧版客户端拉取到中文条目会报错。
+- 条目可以在网页详情里改名，或用 `agent-vault entry rename 旧名称 新名称`；变量名和脚本引用不变。使用同步时请在服务器的网页上改名，再到各客户端执行 `pull`；如果 `sync.json` 的 `reference_aliases` 引用了旧名称，需要先手动改成新名称。
 - 变量名必须匹配 `[A-Za-z_][A-Za-z0-9_]*`，例如 `server_password`、`github_token`。
 - Windows 环境变量大小写不敏感，因此不允许同时保存 `server_password` 和 `SERVER_PASSWORD`。
 

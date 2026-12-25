@@ -417,7 +417,7 @@
         <button type="button" class="icon-button" data-close-dialog aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </div>
       <div class="modal-body">
-        <label id="entryIdField" class="field"><span>条目名称 <b>必填</b></span><span class="input-wrap"><input name="id" autocomplete="off" placeholder="例如 日本服务器" pattern="[\p{L}\p{N}]([\p{L}\p{N}_ .·\(\)（）\-]*[\p{L}\p{N}_\)）])?" title="以文字或数字开头，可使用中英文、数字、空格、下划线、连字符、点和括号" maxlength="80" required></span><small>中文、英文、数字都可以；创建后暂不能改名</small></label>
+        <label id="entryIdField" class="field"><span>条目名称 <b>必填</b></span><span class="input-wrap"><input name="id" autocomplete="off" placeholder="例如 日本服务器" pattern="[\p{L}\p{N}]([\p{L}\p{N}_ .·\(\)（）\-]*[\p{L}\p{N}_\)）])?" title="以文字或数字开头，可使用中英文、数字、空格、下划线、连字符、点和括号" maxlength="80" required></span><small>中文、英文、数字都可以；以后可以在详情里改名</small></label>
         <label id="entryDescriptionField" class="field"><span>一句话描述 <b data-entry-description-required>必填</b></span><span class="input-wrap"><input name="description" autocomplete="off" placeholder="例如 日本区域的生产服务器" maxlength="240" required></span></label>
         <label id="entryCategoryField" class="field"><span>资源分类</span><span class="input-wrap"><select id="entryCategory" name="category"><option value="__other__">其他（默认）</option></select></span><small>之后也可以在资源详情或“整理分类”里修改</small></label>
         <label id="entryTagsField" class="field"><span>标签</span><span class="input-wrap"><input name="tags" autocomplete="off" placeholder="server, japan, production" maxlength="240"></span><small>用逗号分隔，方便之后快速筛选</small></label>
@@ -434,6 +434,21 @@
         <p class="form-message" data-form-error role="alert"></p>
       </div>
       <div class="modal-foot"><button type="button" class="btn btn--ghost" data-close-dialog>取消</button><button class="btn btn--primary" type="submit"><span>创建条目</span></button></div>
+    </form>
+  </dialog>
+
+  <dialog id="renameDialog" class="modal">
+    <form id="renameForm" method="dialog" novalidate autocomplete="off">
+      <div class="modal-head">
+        <div class="tile"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></div>
+        <div><h2>条目改名</h2></div>
+        <button type="button" class="icon-button" data-close-dialog aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <label class="field"><span>条目名称 <b>必填</b></span><span class="input-wrap"><input name="name" pattern="[\p{L}\p{N}]([\p{L}\p{N}_ .·\(\)（）\-]*[\p{L}\p{N}_\)）])?" title="以文字或数字开头，可使用中英文、数字、空格、下划线、连字符、点和括号" maxlength="80" required></span><small>只改条目名称；里面的变量和脚本引用保持不变</small></label>
+        <p class="form-message" data-form-error role="alert"></p>
+      </div>
+      <div class="modal-foot"><button type="button" class="btn btn--ghost" data-close-dialog>取消</button><button class="btn btn--primary" type="submit">保存名称</button></div>
     </form>
   </dialog>
 
@@ -465,7 +480,7 @@
         <div class="detail-identity">
           <span id="detailIcon" class="tile tile--lg" aria-hidden="true">AV</span>
           <div>
-            <span id="detailCount" class="badge">0 个变量</span>
+            <div class="detail-identity__meta"><span id="detailCount" class="badge">0 个变量</span><button id="detailRename" type="button" class="btn btn--link">改名</button></div>
             <h2 id="detailTitle">资源条目</h2>
           </div>
         </div>

@@ -247,6 +247,42 @@ document.querySelector("#detailEditEntry").addEventListener("click", () => {
   if (entryId) openEntryEditor(entryId);
 });
 
+const renameDialog = document.querySelector("#renameDialog");
+const renameForm = document.querySelector("#renameForm");
+
+document.querySelector("#detailRename").addEventListener("click", () => {
+  clearFormError(renameForm);
+  renameForm.elements.name.value = state.activeEntryId;
+  renameDialog.showModal();
+  renameForm.elements.name.select();
+});
+
+renameForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  clearFormError(renameForm);
+  if (!renameForm.reportValidity()) return;
+  const id = state.activeEntryId;
+  const name = renameForm.elements.name.value.trim();
+  if (name === id) {
+    closeDialog(renameDialog);
+    return;
+  }
+  const button = renameForm.querySelector("button[type='submit']");
+  setLoading(button, true);
+  try {
+    await api("/api/entries/rename", { method: "POST", body: JSON.stringify({ id, name }) });
+    closeDialog(renameDialog);
+    resetFieldRows();
+    await loadSnapshot();
+    openDetail(name);
+    toast("条目已改名", `${id} 现在叫“${name}”。`);
+  } catch (error) {
+    showFormError(renameForm, error.message);
+  } finally {
+    setLoading(button, false);
+  }
+});
+
 document.querySelector("#detailCategorySave").addEventListener("click", async (event) => {
   if (!state.activeEntryId) return;
   const button = event.currentTarget;

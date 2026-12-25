@@ -323,3 +323,23 @@ def test_entry_names_support_chinese_with_environment_safe_references(vault_home
     for name in ("", " 空格", "空格 ", "a/b", "..", "_x", "换\n行"):
         with pytest.raises(VaultError):
             vault.set_entry(name, "说明")
+
+
+def test_rename_entry_keeps_variables_and_refuses_existing_name(vault_home, fake_keyring) -> None:
+    vault = Vault()
+    vault.init()
+    vault.set_category("servers", "服务器")
+    vault.set_entry("japan_server", "说明", tags=["ssh"], category="servers")
+    vault.set_entry("other", "说明")
+    vault.set_secret("japan_password", "test-only", entry="japan_server")
+
+    with pytest.raises(VaultError, match="已有名为"):
+        vault.rename_entry("japan_server", "other")
+    with pytest.raises(VaultError, match="not found"):
+        vault.rename_entry("missing", "新名称")
+
+    renamed = vault.rename_entry("japan_server", "日本服务器")
+    assert (renamed["id"], renamed["category"], renamed["tags"]) == ("日本服务器", "servers", ["ssh"])
+    assert [item["name"] for item in vault.get_entry("日本服务器")["records"]] == ["japan_password"]
+    assert vault.get_secret("japan_password")["value"] == "test-only"
+    assert {entry["id"] for entry in vault.list_entries()} == {"日本服务器", "other"}

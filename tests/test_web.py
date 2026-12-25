@@ -1187,6 +1187,18 @@ def test_chinese_entry_syncs_and_deletes_through_encoded_paths(vault_home, fake_
 
         client.pull()
         status, _, _ = request_json(
+            address, "POST", "/api/entries/rename", {"id": "日本服务器 1", "name": "东京"},
+            cookie=cookie, csrf_token=csrf_token,
+        )
+        assert status == 200
+        client.pull()
+        assert [entry["id"] for entry in client.vault.list_entries()] == ["东京"]
+        assert client.vault.get_entry("东京")["records"][0]["name"] == "jp_password"
+        vault.rename_entry("东京", "日本服务器 1")
+        client.pull()
+        assert [entry["id"] for entry in client.vault.list_entries()] == ["日本服务器 1"]
+
+        status, _, _ = request_json(
             address, "DELETE", "/api/v1/entries/%E6%97%A5%E6%9C%AC%E6%9C%8D%E5%8A%A1%E5%99%A8%201",
             authorization=f"Bearer {key['api_key']}",
         )

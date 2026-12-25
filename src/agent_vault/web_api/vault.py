@@ -28,6 +28,14 @@ class VaultRoutes(RouteBase):
         entry = self.server.vault.set_entry(entry_id, description, tags=tags, category=category)
         self._send_json(HTTPStatus.CREATED, {"entry": entry})
 
+    @route("POST", r"/api/entries/rename")
+    def rename_entry(self, path: str, principal: RequestPrincipal) -> None:
+        self._require_session_from_principal(principal)
+        payload = self._read_json()
+        entry_id = self._required_string(payload, "id", max_length=80)
+        new_id = self._required_string(payload, "name", max_length=80)
+        self._send_json(HTTPStatus.OK, {"entry": self.server.vault.rename_entry(entry_id, new_id)})
+
     @route("POST", r"/api/entries/fields")
     def save_entry_fields(self, path: str, principal: RequestPrincipal) -> None:
         self._require_session_from_principal(principal)
