@@ -98,6 +98,22 @@ function createElement(tag, className, text) {
   return element;
 }
 
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
+function iconTile(name, modifiers = "") {
+  const tile = createElement("span", `tile ${modifiers}`.trim());
+  tile.append(icon(name));
+  return tile;
+}
+
 function normalizeTags(value) {
   return String(value || "")
     .split(",")
@@ -190,17 +206,15 @@ function formatDate(value) {
 }
 
 function emptyState(title, copy, showButton, secret = false) {
-  const card = createElement("div", "empty-card");
-  const inner = createElement("div", "empty-card__inner");
-  const icon = createElement("span", "empty-card__icon", secret ? "◆" : "✦");
-  inner.append(icon, createElement("strong", "", title), createElement("p", "", copy));
+  const card = createElement("div", "empty-state");
+  card.append(iconTile(secret ? "key" : "folder"), createElement("strong", "", title), createElement("p", "", copy));
   if (showButton) {
-    const button = createElement("button", "secondary-button", secret ? "＋ 添加秘密" : "＋ 创建条目");
+    const button = createElement("button", "btn btn--primary", secret ? "添加秘密" : "创建条目");
+    button.prepend(icon("plus"));
     button.type = "button";
     button.addEventListener("click", () => secret ? openSecretDialog() : openEntryDialog());
-    inner.append(button);
+    card.append(button);
   }
-  card.append(inner);
   return card;
 }
 
@@ -225,10 +239,9 @@ function clearFormError(form) {
 function toast(title, copy, type = "success") {
   const region = document.querySelector("#toastRegion");
   const item = createElement("div", `toast ${type === "error" ? "toast--error" : ""}`.trim());
-  const icon = createElement("span", "toast__icon", type === "error" ? "!" : "✓");
   const text = createElement("div");
   text.append(createElement("strong", "", title), createElement("small", "", copy));
-  item.append(icon, text);
+  item.append(iconTile(type === "error" ? "alert" : "check", "tile--sm"), text);
   region.append(item);
   window.setTimeout(() => {
     item.classList.add("is-leaving");

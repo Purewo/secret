@@ -72,7 +72,7 @@ function renderSnapshot() {
   document.querySelector("#secretMetric").textContent = metrics.secrets;
   document.querySelector("#unassignedMetric").textContent = metrics.unassigned;
   document.querySelector("#navEntryCount").textContent = metrics.entries;
-  document.querySelector("#navSecretCount").textContent = metrics.unassigned;
+  document.querySelector("#navSecretCount").textContent = metrics.secrets;
   document.querySelector("#navApiKeyCount").textContent = state.apiKeys.length;
   document.querySelector("#navSkillCount").textContent = state.skills.length;
   document.querySelector("#navMemoryCount").textContent = agentBackupSpaces().length;
@@ -107,6 +107,7 @@ function navigate(section) {
   if (state.section === "settings" && section !== "settings") resetPasswordForm();
   if (state.section === "secrets" && section !== "secrets" && state.snapshot) renderSecrets();
   state.section = section;
+  appView.dataset.section = section;
   document.querySelectorAll(".page-section").forEach((element) => element.classList.remove("is-active"));
   document.querySelector(`#${section}Section`).classList.add("is-active");
   document.querySelectorAll(".nav-item").forEach((item) => {
@@ -224,7 +225,11 @@ function updateSearch(value, source) {
   renderSnapshot();
 }
 
-searchInput.addEventListener("input", () => updateSearch(searchInput.value, searchInput));
+searchInput.addEventListener("input", () => {
+  updateSearch(searchInput.value, searchInput);
+  // These pages have nothing to filter, so show the matching entries instead.
+  if (state.query && ["overview", "services", "settings"].includes(state.section)) navigate("entries");
+});
 variableSearchInput.addEventListener("input", () => updateSearch(variableSearchInput.value, variableSearchInput));
 
 document.addEventListener("keydown", (event) => {
@@ -254,6 +259,7 @@ document.querySelector("#logoutButton").addEventListener("click", async () => {
 
 async function bootstrap() {
   setToday();
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelectorAll("[data-shortcut]").forEach((key) => { key.textContent = "⌘ K"; });
   secretValue.classList.add("is-masked");
   try {
     const session = await api("/api/session");

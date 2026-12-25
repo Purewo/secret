@@ -1,0 +1,73 @@
+/* Design tokens. Other stylesheets use these instead of raw sizes and colors. */
+:root {
+  /* Text: 12 is the smallest size anywhere in the console. */
+  --text-xs: 12px;   /* badges, metadata, field hints */
+  --text-sm: 13px;   /* secondary copy, small buttons */
+  --text-md: 14px;   /* body, inputs, buttons, navigation */
+  --text-lg: 16px;   /* card titles */
+  --text-xl: 20px;   /* dialog and section titles */
+  --text-2xl: 28px;  /* page titles, metrics */
+  --text-hero: clamp(36px, 4.6vw, 60px); /* login headline only */
+  --bold: 700;
+
+  --display: "Bahnschrift", "DIN Alternate", "Microsoft YaHei", sans-serif;
+  --body: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Shape */
+  --radius-sm: 8px;   /* tags, small controls */
+  --radius-md: 12px;  /* buttons, inputs, tiles */
+  --radius-lg: 20px;  /* cards, callouts */
+  --radius-xl: 28px;  /* sidebar, dialogs */
+  --control: 40px;
+  --control-sm: 32px;
+
+  /* Color */
+  --ink: #163238;
+  --muted: #566c6d;
+  --faint: #6b7f7f;
+  --line: rgba(29, 74, 77, 0.12);
+  --line-strong: rgba(29, 74, 77, 0.22);
+  --paper: #f7fbf3;
+  --surface: #ffffff;
+  --surface-soft: #f3f9f5;
+  --accent: #0f7a63;
+  --focus: rgba(92, 189, 245, 0.5);
+  --gradient: linear-gradient(110deg, #d3f58b, #7fe3c0);
+  --gradient-hover: linear-gradient(110deg, #c8f073, #69d9b3);
+
+  /* Tones: a pale fill with a readable foreground */
+  --mint-bg: #dcf7e8;
+  --mint-fg: #0f7a63;
+  --blue-bg: #dcf0fd;
+  --blue-fg: #14699a;
+  --yellow-bg: #ffefc2;
+  --yellow-fg: #8a5a0c;
+  --coral-bg: #ffe5e0;
+  --coral-fg: #b23c2e;
+  --danger: #c9493a;
+
+  /* Category dots */
+  --dot-mint: #4fc99c;
+  --dot-blue: #58b8ea;
+  --dot-yellow: #f3b844;
+  --dot-coral: #f27f70;
+  --dot-lilac: #a48be0;
+  --dot-neutral: #9aabaa;
+
+  /* Elevation */
+  --shadow-sm: 0 2px 8px rgba(38, 103, 92, 0.06);
+  --shadow-md: 0 10px 28px rgba(38, 103, 92, 0.1);
+  --shadow-lg: 0 24px 64px rgba(22, 60, 58, 0.2);
+
+  --ease: 160ms ease;
+}

@@ -21,7 +21,6 @@ function renderSecrets() {
       .includes(query);
   });
   const records = searching ? matches.slice(0, 50) : matches;
-  document.querySelector("#lookupMode").textContent = searching ? "SEARCH RESULTS" : "NEEDS A HOME";
   document.querySelector("#lookupTitle").textContent = searching ? "检索结果" : "待整理变量";
   document.querySelector("#lookupDescription").textContent = searching
     ? `正在查找与“${state.query}”有关的变量。`
@@ -41,9 +40,8 @@ function renderSecrets() {
   }
 
   records.forEach((record) => {
-    const row = createElement("div", "secret-row lookup-row");
+    const row = createElement("div", "secret-row");
     const name = createElement("div", "secret-name");
-    const icon = createElement("span", "secret-name__icon", "◆");
     const nameText = createElement("div");
     const strong = createElement("strong", "", record.field_name || record.name);
     strong.title = record.name;
@@ -51,7 +49,7 @@ function renderSecrets() {
     const inlineValue = createElement("code", "lookup-inline-value is-masked", "••••••••••••••••");
     inlineValue.hidden = true;
     nameText.append(strong, note, inlineValue);
-    name.append(icon, nameText);
+    name.append(iconTile("key", "tile--sm"), nameText);
 
     const entry = createElement("span", "secret-entry", record.entryLabel);
     entry.title = record.entryLabel;
@@ -60,16 +58,16 @@ function renderSecrets() {
     const date = createElement("span", "secret-date", formatDate(record.updated_at));
     const actions = createElement("div", "lookup-actions");
     if (record.entryId) {
-      const open = createElement("button", "lookup-action lookup-action--open", "打开资源");
+      const open = createElement("button", "btn btn--sm", "打开资源");
       open.type = "button";
       open.addEventListener("click", () => openDetail(record.entryId));
       actions.append(open);
     } else {
-      const reveal = createElement("button", "lookup-action", "显示");
+      const reveal = createElement("button", "btn btn--sm", "显示");
       reveal.type = "button";
       reveal.setAttribute("aria-label", `显示 ${record.name}`);
       reveal.addEventListener("click", () => toggleSecretValue(record.name, inlineValue, reveal));
-      const copy = createElement("button", "lookup-action lookup-action--copy", "复制");
+      const copy = createElement("button", "btn btn--sm", "复制");
       copy.type = "button";
       copy.setAttribute("aria-label", `复制 ${record.name}`);
       copy.addEventListener("click", () => copySecretValue(record.name, copy));

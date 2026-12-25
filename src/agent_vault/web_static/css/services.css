@@ -1,0 +1,70 @@
+.service-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+  gap: var(--space-4);
+}
+
+.service-grid__mounted {
+  display: contents;
+}
+
+.service-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.service-card > p {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.service-card > .service-card__error {
+  color: var(--coral-fg);
+}
+
+.service-card dl {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.service-card dt {
+  color: var(--muted);
+}
+
+.service-card dd {
+  overflow-wrap: anywhere;
+}
+
+.service-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.service-card summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.service-tools {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 260px;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.service-tools code,
+.service-tools span {
+  display: block;
+}
+
+.service-tools span {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}

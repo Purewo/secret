@@ -38,7 +38,7 @@ function hydrateAccountEntryCard(card, parts, accountValue) {
   passwordRow.setAttribute("aria-label", "复制密码");
   passwordRow.append(createElement("span", "entry-card__account-label", "密码"));
   const passwordValue = createElement("span", "entry-card__password-value", "••••••••••••");
-  const passwordCopy = createElement("span", "entry-card__copy-hint", "复制");
+  const passwordCopy = createElement("span", "entry-card__hint", "复制");
   passwordRow.append(passwordValue, passwordCopy);
   addCopyBehavior(passwordRow, async () => {
     const result = await requestSecretValue(parts.password.name);
@@ -50,7 +50,7 @@ function hydrateAccountEntryCard(card, parts, accountValue) {
   totpRow.setAttribute("aria-label", "复制双重验证码");
   totpRow.append(createElement("span", "entry-card__account-label", "2FA"));
   const totpValue = createElement("strong", "entry-card__totp-value", "------");
-  const totpExpiry = createElement("small", "entry-card__totp-expiry", "读取中");
+  const totpExpiry = createElement("small", "entry-card__hint", "读取中");
   totpRow.append(totpValue, totpExpiry);
   let secret = "";
   let timer = null;
@@ -149,7 +149,7 @@ function addAccountCustomField() {
   valueWrap.append(valueInput);
   valueLabel.append(valueWrap);
 
-  const remove = createElement("button", "template-remove-field", "删除");
+  const remove = createElement("button", "btn btn--sm btn--danger-soft", "删除");
   remove.type = "button";
   remove.addEventListener("click", () => row.remove());
   row.append(keyLabel, valueLabel, remove);

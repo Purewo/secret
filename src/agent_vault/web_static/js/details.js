@@ -29,7 +29,7 @@ function accountValueRow(name, label, masked = true) {
   const row = createElement("div", "account-preview__row");
   row.append(createElement("span", "account-preview__label", label));
   const value = createElement("code", `account-preview__value${masked ? " is-masked" : ""}`, masked ? "••••••••••••••••" : "读取中");
-  const action = createElement("button", "value-action", masked ? "显示" : "复制");
+  const action = createElement("button", "btn btn--sm", masked ? "显示" : "复制");
   action.type = "button";
   action.addEventListener("click", () => masked ? toggleSecretValue(name, value, action) : copySecretValue(name, action));
   row.append(value, action);
@@ -39,7 +39,7 @@ function accountValueRow(name, label, masked = true) {
 async function renderAccountTemplateCard(parts) {
   clearAccountPreviewTimer();
   const container = document.querySelector("#detailVariableList");
-  const card = createElement("section", "account-preview-card");
+  const card = createElement("section", "card account-preview-card");
   const accountValue = createElement("strong", "account-preview__account", "读取中…");
   card.append(createElement("span", "account-preview__kicker", "账号"), accountValue, createElement("small", "account-preview__hint", "账号默认显示，密码保持隐藏"));
   container.prepend(card);
@@ -105,11 +105,10 @@ function renderDetailVariables(entry) {
 }
 
 function renderDetailVariable(record, index, container) {
-    const item = createElement("section", "detail-variable");
+    const item = createElement("section", "card detail-variable");
     item.dataset.position = String(index + 1);
 
     const heading = createElement("div", "detail-variable__heading");
-    const icon = createElement("span", "detail-variable__icon", "◆");
     const identity = createElement("div", "detail-variable__identity");
     const name = createElement("strong", "", record.field_name || record.name);
     name.title = record.name;
@@ -118,25 +117,25 @@ function renderDetailVariable(record, index, container) {
     if (record.field_name && record.field_name !== record.name) {
       identity.append(createElement("small", "", `脚本引用：${record.name}`));
     }
-    heading.append(icon, identity);
+    heading.append(iconTile("key", "tile--sm"), identity);
 
     const valueRow = createElement("div", "detail-value-row");
     const value = createElement("code", "detail-value is-masked", "••••••••••••••••");
     value.setAttribute("aria-label", `${record.name} 当前为隐藏状态`);
     const actions = createElement("div", "detail-variable__actions");
-    const reveal = createElement("button", "value-action", "显示");
+    const reveal = createElement("button", "btn btn--sm", "显示");
     reveal.type = "button";
     reveal.setAttribute("aria-label", `显示 ${record.name}`);
     reveal.addEventListener("click", () => toggleSecretValue(record.name, value, reveal));
-    const copy = createElement("button", "value-action value-action--copy", "复制");
+    const copy = createElement("button", "btn btn--sm", "复制");
     copy.type = "button";
     copy.setAttribute("aria-label", `复制 ${record.name}`);
     copy.addEventListener("click", () => copySecretValue(record.name, copy));
     actions.append(reveal, copy);
-    const edit = createElement("button", "value-action", "修改");
+    const edit = createElement("button", "btn btn--sm", "修改");
     edit.type = "button";
     edit.addEventListener("click", () => addFieldRow(record));
-    const remove = createElement("button", "value-action", "删除");
+    const remove = createElement("button", "btn btn--sm btn--danger-soft", "删除");
     remove.type = "button";
     remove.addEventListener("click", async () => {
       const entry = state.activeEntryId;
@@ -193,11 +192,11 @@ function addFieldRow(record) {
   if (detailFieldsForm.dataset.saving) return;
   const row = document.createElement("fieldset");
   row.className = "detail-field-row";
-  row.innerHTML = `<label class="field">字段名<input name="name" required maxlength="128" pattern="[A-Za-z_][A-Za-z0-9_]*" placeholder="例如 token"></label>
-    <label class="field">秘密值<textarea name="value" class="is-masked" required rows="2" spellcheck="false"></textarea></label>
-    <label class="field">公开备注<input name="note" maxlength="240"></label>
-    <label class="field">标签<input name="tags" placeholder="多个标签用逗号分隔"></label>
-    <button type="button" class="ghost-button">移除此行</button>`;
+  row.innerHTML = `<label class="field"><span>字段名</span><input name="name" required maxlength="128" pattern="[A-Za-z_][A-Za-z0-9_]*" placeholder="例如 token"></label>
+    <label class="field"><span>秘密值</span><textarea name="value" class="is-masked" required rows="2" spellcheck="false"></textarea></label>
+    <label class="field"><span>公开备注</span><input name="note" maxlength="240"></label>
+    <label class="field"><span>标签</span><input name="tags" placeholder="多个标签用逗号分隔"></label>
+    <button type="button" class="btn btn--sm btn--ghost">移除此行</button>`;
   const name = row.querySelector('[name="name"]');
   if (record) {
     row.dataset.reference = record.name;

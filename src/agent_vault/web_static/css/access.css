@@ -1,0 +1,254 @@
+/* API key list */
+.api-key-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.api-key-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 220px) 64px auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+}
+
+.api-key-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.api-key-identity > div {
+  display: grid;
+  min-width: 0;
+}
+
+.api-key-identity strong {
+  font-size: var(--text-lg);
+}
+
+.api-key-identity small {
+  color: var(--muted);
+}
+
+.api-key-identity .api-key-permission-summary {
+  color: var(--accent);
+}
+
+.api-key-token code {
+  display: block;
+  padding: 6px var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.api-key-token code.is-visible {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.api-key-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.api-key-row .badge {
+  justify-self: start;
+}
+
+/* Reveal and confirm dialogs */
+.api-key-reveal-box,
+.api-key-action-target {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.api-key-reveal-box code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.api-key-reveal-note {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.api-key-action-target strong,
+.api-key-action-target small {
+  display: block;
+}
+
+.api-key-action-target small {
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+/* Permission dialog */
+.permission-stack {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.permission-section {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.permission-section.is-open {
+  border-color: var(--dot-mint);
+}
+
+.permission-section__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+
+.permission-section__toggle:hover {
+  background: var(--surface-soft);
+}
+
+.permission-section__heading {
+  flex: 1;
+}
+
+.permission-section__heading strong,
+.permission-section__heading small {
+  display: block;
+  line-height: 1.5;
+}
+
+.permission-section__heading small {
+  color: var(--muted);
+}
+
+.permission-section__arrow {
+  color: var(--muted);
+  transition: transform var(--ease);
+}
+
+.is-open .permission-section__arrow {
+  transform: rotate(180deg);
+}
+
+.permission-section__body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3) var(--space-3);
+}
+
+.permission-summary-grid,
+.permission-category-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.permission-summary-grid > div {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.permission-summary-grid span,
+.permission-summary-grid strong {
+  display: block;
+  font-size: var(--text-sm);
+}
+
+.permission-summary-grid span {
+  color: var(--muted);
+}
+
+.permission-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.permission-levels legend,
+.permission-category-head span {
+  font-size: var(--text-sm);
+  font-weight: var(--bold);
+}
+
+.permission-levels legend {
+  margin-bottom: var(--space-2);
+}
+
+.permission-category-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.permission-category-head small {
+  color: var(--muted);
+}
+
+.permission-category-item {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.permission-memory-grid,
+#apiPermissionServices {
+  display: grid;
+  gap: var(--space-2);
+}
+
+#apiPermissionServices:empty {
+  display: none;
+}
+
+@media (max-width: 1200px) {
+  .api-key-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3);
+  }
+
+  .api-key-token {
+    grid-row: 2;
+  }
+
+  .api-key-row .badge {
+    justify-self: end;
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 720px) {
+  .api-key-row {
+    padding: var(--space-4);
+  }
+
+  .api-key-token,
+  .api-key-actions {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
+
+  .api-key-actions > .btn {
+    flex: 1;
+  }
+
+  .permission-summary-grid,
+  .permission-category-list,
+  .permission-levels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

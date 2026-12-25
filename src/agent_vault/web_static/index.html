@@ -7,26 +7,22 @@
   <meta name="description" content="Agent Vault 本地保险柜管理台">
   <title>Agent Vault · 本地保险柜</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2375ddb8'/%3E%3Cpath d='m16 34 9 9 23-27' fill='none' stroke='%230b6654' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <!-- Order matters: later stylesheets override earlier ones. -->
+  <!-- tokens.css holds every size and color; components.css the shared parts; the rest are per page. -->
+  <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/layout.css">
   <link rel="stylesheet" href="/css/login.css">
-  <link rel="stylesheet" href="/css/shell.css">
+  <link rel="stylesheet" href="/css/modals.css">
   <link rel="stylesheet" href="/css/entries.css">
   <link rel="stylesheet" href="/css/secrets.css">
-  <link rel="stylesheet" href="/css/modals.css">
-  <link rel="stylesheet" href="/css/details.css">
-  <link rel="stylesheet" href="/css/toast.css">
+  <link rel="stylesheet" href="/css/detail.css">
   <link rel="stylesheet" href="/css/categories.css">
-  <link rel="stylesheet" href="/css/api-keys.css">
-  <link rel="stylesheet" href="/css/responsive.css">
-  <link rel="stylesheet" href="/css/personal.css">
-  <link rel="stylesheet" href="/css/backups.css">
+  <link rel="stylesheet" href="/css/access.css">
+  <link rel="stylesheet" href="/css/services.css">
   <link rel="stylesheet" href="/css/skills.css">
-  <link rel="stylesheet" href="/css/overrides.css">
+  <link rel="stylesheet" href="/css/backups.css">
   <link rel="stylesheet" href="/css/settings.css">
-  <link rel="stylesheet" href="/css/animations.css">
-  <link rel="stylesheet" href="/css/backup-spaces.css">
-  <link rel="stylesheet" href="/css/reduced-motion.css">
   <!-- Classic scripts share one global scope: core.js first, app.js (startup) last. -->
   <script src="/js/core.js" defer></script>
   <script src="/js/accounts.js" defer></script>
@@ -41,52 +37,74 @@
   <script src="/js/app.js" defer></script>
 </head>
 <body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H10l2 2h5.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5Z"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v8.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V9M10 13h4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 7.5-7.5M15 8l2 2M18 5l2 2"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path d="M12 3 4 7v10l8 4 8-4V7ZM4 7l8 4 8-4M12 11v10"/></symbol>
+    <symbol id="i-nodes" viewBox="0 0 24 24"><rect x="3" y="8" width="7" height="8" rx="2"/><path d="M10 12h4m0 0V6h6m-6 6v6h6"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3M15 4h3a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="2"/><rect x="14" y="4" width="7" height="7" rx="2"/><rect x="3" y="15" width="7" height="5" rx="2"/><path d="M14 17.5h7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4L3 9.5M4 13a8 8 0 0 0 14.5 4L21 14.5M3 4v5.5h5.5M21 20v-5.5h-5.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 8v5m0 3.5v.01"/><circle cx="12" cy="12" r="9"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15m0 0-4-4m4 4-4 4M20 16H5m0 0 4-4m-4 4 4 4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.500 7-10V6Zm-3 9 2 2 4-4"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3c.8 5.500 3.500 8.200 9 9-5.500.8-8.200 3.500-9 9-.8-5.500-3.500-8.200-9-9 5.500-.8 8.200-3.500 9-9Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm7 0v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-brand" viewBox="0 0 42 42"><path d="M8.5 22.5 14 28l19-19"/><path d="M34 20.8V33a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V13a3 3 0 0 1 3-3h12.2"/></symbol>
+  </svg>
   <div class="ambient" aria-hidden="true">
     <span class="orb orb--a"></span>
     <span class="orb orb--b"></span>
-    <span class="orb orb--c"></span>
-    <span class="grain"></span>
   </div>
 
   <main id="loginView" class="login-shell">
     <section class="login-story" aria-labelledby="welcomeTitle">
       <a class="brand" href="/" aria-label="Agent Vault 首页">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 42 42" role="img">
-            <path d="M8.5 22.5 14 28l19-19"></path>
-            <path d="M34 20.8V33a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V13a3 3 0 0 1 3-3h12.2"></path>
-          </svg>
+        <span class="brand-mark" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-brand"></use></svg>
         </span>
         <span>AGENT VAULT</span>
       </a>
 
       <div class="hero-copy">
-        <div class="eyebrow"><i></i> LOCAL FIRST · ENCRYPTED</div>
         <h1 id="welcomeTitle">把秘密收好，<br><em>把灵感放出来。</em></h1>
         <p>一间只属于你的本地数字保管室。轻松整理服务器、账号与 API，让敏感信息安静地待在该在的地方。</p>
       </div>
 
-      <div class="story-card glass">
-        <div class="story-icon" aria-hidden="true">✦</div>
+      <div class="story-card">
+        <span class="tile tile--yellow"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
         <div>
           <strong>只在你的设备上</strong>
           <span>密文落盘，密钥由系统凭据库守护。</span>
         </div>
-        <span class="story-line"></span>
+
       </div>
 
       <div class="floating-sticker sticker--safe" aria-hidden="true">SAFE<br>SPACE</div>
       <div class="floating-sticker sticker--spark" aria-hidden="true">✳</div>
     </section>
 
-    <section class="login-panel glass" aria-label="登录">
+    <section class="login-panel" aria-label="登录">
       <div class="login-panel__top">
         <span class="status-dot"></span>
         <span>本地服务已连接</span>
       </div>
       <div class="login-panel__body">
         <div class="login-heading">
-          <span class="mini-lock" aria-hidden="true">⌁</span>
+          <span class="tile tile--blue"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></span>
           <h2>欢迎回来</h2>
           <p>验证身份后进入你的保险柜</p>
         </div>
@@ -94,74 +112,74 @@
           <label class="field">
             <span>账号</span>
             <span class="input-wrap">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z"></path></svg>
+              <svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg>
               <input id="username" name="username" autocomplete="username" value="admin" required>
             </span>
           </label>
           <label class="field">
             <span>密码</span>
             <span class="input-wrap">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+              <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
               <input id="password" name="password" type="password" autocomplete="current-password" placeholder="输入登录密码" required>
               <button class="peek-button" type="button" data-toggle-password="password" aria-label="显示密码">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg>
+                <svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>
               </button>
             </span>
           </label>
           <p id="loginError" class="form-message" role="alert"></p>
-          <button id="loginButton" class="primary-button" type="submit">
+          <button id="loginButton" class="btn btn--primary btn--lg" type="submit">
             <span>打开保险柜</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg>
           </button>
         </form>
-        <p class="privacy-note"><span>◉</span> 登录凭据与秘密不会离开本机</p>
+        <p class="privacy-note"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>登录凭据与秘密不会离开本机</p>
       </div>
     </section>
   </main>
 
   <main id="appView" class="app-shell" hidden>
-    <aside class="sidebar glass">
+    <aside class="sidebar">
       <div class="sidebar__head">
-        <a class="brand brand--app" href="#overviewSection" data-section="overview">
+        <a class="brand" href="#overviewSection" data-section="overview">
           <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 42 42"><path d="M8.5 22.5 14 28l19-19"></path><path d="M34 20.8V33a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V13a3 3 0 0 1 3-3h12.2"></path></svg>
+            <svg class="icon" aria-hidden="true"><use href="#i-brand"></use></svg>
           </span>
           <span>AGENT VAULT</span>
         </a>
-        <button id="mobileClose" class="icon-button sidebar-close" aria-label="关闭菜单">×</button>
+        <button id="mobileClose" class="icon-button sidebar-close" aria-label="关闭菜单"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </div>
 
       <nav class="nav-list" aria-label="主导航">
         <button class="nav-item is-active" data-section="overview">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"></rect><rect x="14" y="3" width="7" height="7" rx="2"></rect><rect x="3" y="14" width="7" height="7" rx="2"></rect><rect x="14" y="14" width="7" height="7" rx="2"></rect></svg>
+          <svg class="icon" aria-hidden="true"><use href="#i-grid"></use></svg>
           <span>总览</span>
         </button>
         <button class="nav-item" data-section="entries">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H10l2 2h5.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5Z"></path></svg>
+          <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
           <span>资源条目</span>
           <b id="navEntryCount">0</b>
         </button>
         <button class="nav-item" data-section="secrets">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 7.5-7.5M15 8l2 2M18 5l2 2"></path></svg>
+          <svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg>
           <span>变量检索</span>
           <b id="navSecretCount">0</b>
         </button>
         <button class="nav-item" data-section="skills">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4zM8 9h8M8 13h5"></path></svg>
+          <svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg>
           <span>Skill 仓库</span>
           <b id="navSkillCount">0</b>
         </button>
         <button class="nav-item" data-section="memory">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l2 2h5.5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5Z"></path><path d="M8 12h8M8 15h5"></path></svg>
+          <svg class="icon" aria-hidden="true"><use href="#i-archive"></use></svg>
           <span>Agent 备份</span>
           <b id="navMemoryCount">0</b>
         </button>
         <button class="nav-item" data-section="services">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="7" height="8" rx="2"></rect><path d="M10 12h4m0 0V6h6m-6 6v6h6"></path></svg>
+          <svg class="icon" aria-hidden="true"><use href="#i-nodes"></use></svg>
           <span>服务中心</span>
         </button>
         <button class="nav-item" data-section="settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 20a7.5 7.5 0 0 1 15 0"></path></svg>
+          <svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg>
           <span>个人中心</span>
         </button>
       </nav>
@@ -178,7 +196,7 @@
           <span><strong>管理员</strong><small>本地会话</small></span>
         </div>
         <button id="logoutButton" class="icon-button" aria-label="退出登录" title="退出登录">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M15 4h3a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-3"></path></svg>
+          <svg class="icon" aria-hidden="true"><use href="#i-logout"></use></svg>
         </button>
       </div>
     </aside>
@@ -186,14 +204,14 @@
     <div class="content-shell">
       <header class="topbar">
         <button id="mobileMenu" class="icon-button menu-button" aria-label="打开菜单">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+          <svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg>
         </button>
         <div class="breadcrumb"><span>你的保险柜</span><i>/</i><strong id="currentSection">总览</strong></div>
         <div class="topbar__actions">
           <label class="search-box">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+            <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
             <input id="searchInput" type="search" placeholder="搜索资源或变量" aria-label="搜索资源或变量">
-            <kbd>⌘ K</kbd>
+            <kbd data-shortcut>Ctrl K</kbd>
           </label>
         </div>
       </header>
@@ -206,61 +224,57 @@
               <h1>你好，今天也要<span>稳稳当当</span>。</h1>
               <p>秘密无需被看见，也能在需要的时候可靠工作。</p>
             </div>
-            <button id="newEntryButton" class="secondary-button"><span>＋</span> 添加条目</button>
+            <button id="newEntryButton" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>添加条目</button>
           </div>
 
           <div class="metric-grid">
-            <article class="metric-card metric-card--mint">
-              <div class="metric-card__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H10l2 2h5.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5Z"></path></svg></div>
+            <article class="metric-card">
+              <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span>
               <span class="metric-card__label">资源条目</span>
               <strong id="entryMetric">0</strong>
-              <small><i></i> 分类清晰，一目了然</small>
-              <span class="metric-shape">⌁</span>
+              <small>分类清晰，一目了然</small>
             </article>
             <article class="metric-card metric-card--blue">
-              <div class="metric-card__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 7.5-7.5M15 8l2 2M18 5l2 2"></path></svg></div>
+              <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg></span>
               <span class="metric-card__label">秘密变量</span>
               <strong id="secretMetric">0</strong>
-              <small><i></i> 全部加密保存</small>
-              <span class="metric-shape">✦</span>
+              <small>全部加密保存</small>
             </article>
             <button id="unassignedCard" class="metric-card metric-card--yellow metric-card--action" type="button">
-              <span class="metric-card__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"></path><path d="M12 7v5l3 2"></path><path d="m16 4 2 2 3-3"></path></svg></span>
+              <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg></span>
               <span class="metric-card__label">待整理</span>
               <strong id="unassignedMetric">0</strong>
-              <small><i></i> 未归属任何条目</small>
-              <span class="metric-card__action">去整理 <b>→</b></span>
-              <span class="metric-shape">◌</span>
+              <small>未归属任何条目</small>
+              <span class="metric-card__action">去整理<svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></span>
             </button>
           </div>
 
           <div class="section-heading">
-            <div><span>COLLECTIONS</span><h2>最近的资源</h2></div>
-            <button class="text-button" data-section="entries">查看全部 <span>→</span></button>
+            <h2>最近的资源</h2>
+            <button class="btn btn--link" data-section="entries">查看全部<svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></button>
           </div>
-          <div id="recentEntries" class="entry-grid"></div>
+          <div id="recentEntries" class="card-grid"></div>
 
-          <div class="tip-banner">
-            <div class="tip-visual" aria-hidden="true"><span>✣</span><i></i></div>
+          <div class="callout callout--yellow tip-banner">
+            <span class="tile tile--yellow"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg></span>
             <div><strong>一个小提醒</strong><p>条目描述和变量名是可见元数据，真正的账号、密码与 Token 请只放进秘密值中。</p></div>
-            <button id="tipDismiss" class="icon-button" aria-label="关闭提醒">×</button>
+            <button id="tipDismiss" class="icon-button" aria-label="关闭提醒"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
           </div>
         </div>
 
         <div id="entriesSection" class="page-section">
           <div class="page-title-row">
-            <div><span class="section-kicker">COLLECTIONS</span><h1>资源条目</h1><p>用清晰的条目收纳一组相关秘密。</p></div>
+            <div><h1>资源条目</h1><p>用清晰的条目收纳一组相关秘密。</p></div>
             <div class="page-title-actions">
-              <button id="manageCategoriesButton" class="ghost-outline-button"><span>⌘</span> 整理分类</button>
-            <button class="secondary-button" data-open-entry><span>＋</span> 添加条目</button>
+              <button id="manageCategoriesButton" class="btn"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>整理分类</button>
+            <button class="btn btn--primary" data-open-entry><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>添加条目</button>
             </div>
           </div>
-          <div class="category-shelf">
-            <div class="category-shelf__label"><span>◫</span><div><strong>资源分类</strong><small>选择一个分类查看</small></div></div>
+          <div>
             <div id="categoryStrip" class="category-strip" role="group" aria-label="按分类筛选资源"></div>
           </div>
-          <div id="allEntries" class="entry-grid entry-grid--all"></div>
-          <div id="entryPagination" class="pagination glass" hidden>
+          <div id="allEntries" class="card-grid"></div>
+          <div id="entryPagination" class="pagination" hidden>
             <div class="pagination__summary">
               <span id="entryPageRange">第 1–12 个</span>
               <i></i>
@@ -282,68 +296,68 @@
 
         <div id="secretsSection" class="page-section">
           <div class="page-title-row">
-            <div><span class="section-kicker">SECRET LOOKUP</span><h1>变量检索</h1><p>需要时再查，不再把数百条变量全部铺在页面上。</p></div>
+            <div><h1>变量检索</h1><p>需要时再查，不再把数百条变量全部铺在页面上。</p></div>
           </div>
 
-          <div class="lookup-hero">
+          <div class="callout lookup-hero">
             <div class="lookup-copy">
-              <span class="lookup-spark" aria-hidden="true">✦</span>
+              <span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg></span>
               <div><strong>找一枚秘密</strong><p>按变量名、公开备注、标签或资源名称搜索。</p></div>
             </div>
             <label class="lookup-search">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+              <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
               <input id="variableSearchInput" type="search" placeholder="例如 password、cloudflare、ssh…" autocomplete="off" aria-label="检索秘密变量">
-              <kbd>⌘ K</kbd>
+              <kbd data-shortcut>Ctrl K</kbd>
             </label>
             <div class="lookup-stat"><strong id="lookupTotal">0</strong><span>枚可检索变量</span></div>
           </div>
 
           <div class="lookup-heading">
-            <div><span id="lookupMode">NEEDS A HOME</span><h2 id="lookupTitle">待整理变量</h2><p id="lookupDescription">这些变量尚未归入任何资源，值得顺手整理一下。</p></div>
-            <span id="lookupCount" class="lookup-count">0 条</span>
+            <div><h2 id="lookupTitle">待整理变量</h2><p id="lookupDescription">这些变量尚未归入任何资源，值得顺手整理一下。</p></div>
+            <span id="lookupCount" class="badge">0 条</span>
           </div>
 
-          <div class="secret-table-card lookup-table">
-            <div class="secret-table-head lookup-table-head"><span>变量</span><span>所属资源</span><span>标签</span><span>更新时间</span><span>操作</span></div>
+          <div class="card secret-table">
+            <div class="secret-table__head"><span>变量</span><span>所属资源</span><span>标签</span><span>更新时间</span><span>操作</span></div>
             <div id="secretList" class="secret-list"></div>
           </div>
         </div>
 
         <div id="skillsSection" class="page-section">
           <div class="page-title-row">
-            <div><span class="section-kicker">PORTABLE KNOW-HOW</span><h1>Skill 仓库</h1><p>把可复用的能力打包收藏，随时交给受信任的 Agent。</p></div>
-            <button id="skillUploadOpen" class="secondary-button"><span>＋</span> 上传 Skill</button>
+            <div><h1>Skill 仓库</h1><p>把可复用的能力打包收藏，随时交给受信任的 Agent。</p></div>
+            <button id="skillUploadOpen" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>上传 Skill</button>
           </div>
-          <div class="skill-hero glass"><div class="skill-hero__glyph">✦</div><div><strong>一次上传，到处可用</strong><p>Skill 包按分类与版本保存；Agent 可用 API Key 查看元信息并按需下载。</p></div><span>SKILL LIBRARY</span></div>
-          <div class="skill-toolbar"><div id="skillCategoryStrip" class="category-strip" role="group" aria-label="按分类筛选 Skill"></div><button id="skillCategoryOpen" class="ghost-outline-button" type="button">＋ 新建分类</button></div>
-          <div id="skillList" class="skill-grid"></div>
+          <div class="callout"><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg></span><div><strong>一次上传，到处可用</strong><p>Skill 包按分类与版本保存；Agent 可用 API Key 查看元信息并按需下载。</p></div></div>
+          <div class="skill-toolbar"><div id="skillCategoryStrip" class="category-strip" role="group" aria-label="按分类筛选 Skill"></div><button id="skillCategoryOpen" class="btn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新建分类</button></div>
+          <div id="skillList" class="card-grid"></div>
         </div>
 
         <div id="memorySection" class="page-section">
           <div class="page-title-row">
-            <div><span class="section-kicker">PRIVATE AGENT SPACE</span><h1>Agent 备份</h1><p>每位 Agent 一张备份卡片，点击管理记忆、Skill 与工作空间。</p></div>
+            <div><h1>Agent 备份</h1><p>每位 Agent 一张备份卡片，点击管理记忆、Skill 与工作空间。</p></div>
             <div class="page-title-actions">
-              <button id="memoryRefreshButton" class="ghost-outline-button" type="button"><span>↻</span> 刷新</button>
-              <button id="memoryUploadOpen" class="secondary-button" type="button"><span>＋</span> 上传备份</button>
+              <button id="memoryRefreshButton" class="btn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>刷新</button>
+              <button id="memoryUploadOpen" class="btn btn--primary" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>上传备份</button>
             </div>
           </div>
           <div class="backup-agent-toolbar"><p id="backupAgentSummary"></p><span>独立 Key 归属 · 点击卡片编辑</span></div>
-          <div id="memoryBackupList" class="entry-grid entry-grid--all backup-agent-grid"></div>
+          <div id="memoryBackupList" class="card-grid"></div>
         </div>
 
         <div id="servicesSection" class="page-section">
           <div class="page-title-row">
             <div><h1>服务中心</h1><p>通过 MCP 为 Agent 开放已授权的服务。</p></div>
-            <div class="service-actions"><button id="serviceApiKeys" type="button" class="ghost-outline-button">管理 API 密钥</button><button id="serviceMount" type="button" class="secondary-button"><span>＋</span> 挂载 MCP 服务</button></div>
+            <div class="page-title-actions"><button id="serviceApiKeys" type="button" class="btn">管理 API 密钥</button><button id="serviceMount" type="button" class="btn btn--primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>挂载 MCP 服务</button></div>
           </div>
           <div class="service-grid">
-          <article class="service-card">
-            <h2>CyberStream</h2>
+          <article class="card service-card">
+            <div class="card__head"><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-nodes"></use></svg></span><h2>CyberStream</h2></div>
             <p>按分类发现操作。字幕支持搜索、绑定和上传本地文件。</p>
             <dl>
               <dt>操作分类</dt><dd>找片与看片单 · 资源库 · 剧集与播放 · 收藏与续看 · 字幕 · 站外资源搜索 · 扫描与任务 · 资料整理</dd>
-              <dt>CyberStream 专用入口</dt><dd><code id="serviceEndpoint"></code></dd>
-              <dt>服务中心总入口</dt><dd><code id="centerEndpoint"></code></dd>
+              <dt>专用入口</dt><dd><code id="serviceEndpoint"></code></dd>
+              <dt>总入口</dt><dd><code id="centerEndpoint"></code></dd>
             </dl>
           </article>
           <div id="mountedServices" class="service-grid__mounted"></div>
@@ -351,37 +365,37 @@
         </div>
         <div id="settingsSection" class="page-section">
           <div class="page-title-row">
-            <div><span class="section-kicker">MY VAULT ACCOUNT</span><h1>个人中心</h1><p>管理登录安全与交给 Agent 的访问权限。</p></div>
+            <div><h1>个人中心</h1><p>管理登录安全与交给 Agent 的访问权限。</p></div>
           </div>
           <div class="personal-tabs" role="tablist" aria-label="个人中心页面">
-            <button class="personal-tab is-active" id="personalAccountTab" type="button" role="tab" aria-controls="personalAccountPanel" aria-selected="true" data-personal-tab="account"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg> 登录安全</button>
-            <button class="personal-tab" id="personalApiTab" type="button" role="tab" aria-controls="personalApiPanel" aria-selected="false" data-personal-tab="apiKeys"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 7.5-7.5M15 8l2 2M18 5l2 2"></path></svg> API 密钥 <b id="navApiKeyCount">0</b></button>
+            <button class="personal-tab is-active" id="personalAccountTab" type="button" role="tab" aria-controls="personalAccountPanel" aria-selected="true" data-personal-tab="account"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg> 登录安全</button>
+            <button class="personal-tab" id="personalApiTab" type="button" role="tab" aria-controls="personalApiPanel" aria-selected="false" data-personal-tab="apiKeys"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg> API 密钥 <b id="navApiKeyCount">0</b></button>
           </div>
           <div id="personalAccountPanel" role="tabpanel" aria-labelledby="personalAccountTab">
           <div class="settings-grid">
-            <section class="settings-card glass">
+            <section class="card settings-card">
               <div class="settings-card__heading">
-                <div class="settings-card__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg></div>
-                <div><span class="section-kicker">ADMIN ACCESS</span><h2>修改登录密码</h2><p>修改成功后当前会话会退出，需要用新密码重新登录。</p></div>
+                <div class="tile tile--blue"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></div>
+                <div><h2>修改登录密码</h2><p>修改成功后当前会话会退出，需要用新密码重新登录。</p></div>
               </div>
               <form id="passwordForm" class="settings-password-form" autocomplete="off" novalidate>
-                <label class="field"><span>当前密码 <b>必填</b></span><span class="input-wrap"><input id="settingsCurrentPassword" name="current_password" type="password" autocomplete="current-password" placeholder="输入当前密码" minlength="1" required><button class="peek-button" type="button" data-toggle-password="settingsCurrentPassword" aria-label="显示当前密码"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg></button></span></label>
-                <label class="field"><span>新密码 <b>至少 8 个字符</b></span><span class="input-wrap"><input id="settingsNewPassword" name="new_password" type="password" autocomplete="new-password" placeholder="设置一个新的登录密码" minlength="8" required><button class="peek-button" type="button" data-toggle-password="settingsNewPassword" aria-label="显示新密码"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg></button></span></label>
-                <label class="field"><span>确认新密码 <b>必填</b></span><span class="input-wrap"><input id="settingsConfirmPassword" name="confirm_password" type="password" autocomplete="new-password" placeholder="再次输入新密码" minlength="8" required><button class="peek-button" type="button" data-toggle-password="settingsConfirmPassword" aria-label="显示确认密码"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg></button></span></label>
+                <label class="field"><span>当前密码 <b>必填</b></span><span class="input-wrap"><input id="settingsCurrentPassword" name="current_password" type="password" autocomplete="current-password" placeholder="输入当前密码" minlength="1" required><button class="peek-button" type="button" data-toggle-password="settingsCurrentPassword" aria-label="显示当前密码"><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg></button></span></label>
+                <label class="field"><span>新密码 <b>至少 8 个字符</b></span><span class="input-wrap"><input id="settingsNewPassword" name="new_password" type="password" autocomplete="new-password" placeholder="设置一个新的登录密码" minlength="8" required><button class="peek-button" type="button" data-toggle-password="settingsNewPassword" aria-label="显示新密码"><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg></button></span></label>
+                <label class="field"><span>确认新密码 <b>必填</b></span><span class="input-wrap"><input id="settingsConfirmPassword" name="confirm_password" type="password" autocomplete="new-password" placeholder="再次输入新密码" minlength="8" required><button class="peek-button" type="button" data-toggle-password="settingsConfirmPassword" aria-label="显示确认密码"><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg></button></span></label>
                 <p class="form-message" data-password-error role="alert"></p>
-                <button class="primary-button settings-submit" type="submit"><span>保存新密码</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+                <button class="btn btn--primary" type="submit"><span>保存新密码</span></button>
               </form>
             </section>
-            <aside class="settings-note glass">
-              <span class="settings-note__mark">✦</span>
-              <div><strong>给自己的小提醒</strong><p>密码只保存为不可逆的加盐哈希，不会进入保险柜条目，也不会在页面或日志里显示。</p></div>
-              <div class="settings-note__line"><i></i><span>修改后需要重新登录</span></div>
+            <aside class="callout callout--yellow settings-note">
+              <span class="tile tile--yellow"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg></span>
+              <div><strong>给自己的小提醒</strong><p>密码只保存为不可逆的加盐哈希，不会进入保险柜条目，也不会在页面或日志里显示。修改后需要重新登录。</p></div>
+
             </aside>
           </div>
           </div>
           <div id="personalApiPanel" role="tabpanel" aria-labelledby="personalApiTab" hidden>
-            <div class="personal-panel-head"><div><span class="section-kicker">TRUSTED AGENTS</span><h2>API 密钥</h2><p>给受信任的 Agent 一把可撤销的访问钥匙。</p></div><button class="secondary-button" data-open-api-key><span>＋</span> 新建 API Key</button></div>
-            <div class="api-key-hero"><div class="api-key-hero__icon" aria-hidden="true">⌁</div><div><strong>当前默认：无权限</strong><p>创建后可分别授权保险柜、Skill、Agent 备份和服务。</p></div><span class="api-key-hero__badge">LOCKED</span></div>
+            <div class="personal-panel-head"><div><h2>API 密钥</h2><p>给受信任的 Agent 一把可撤销的访问钥匙。</p></div><button class="btn btn--primary" data-open-api-key><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新建 API Key</button></div>
+            <div class="callout callout--blue"><span class="tile tile--blue"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></span><div><strong>当前默认：无权限</strong><p>创建后可分别授权保险柜、Skill、Agent 备份和服务。</p></div></div>
             <div id="apiKeyList" class="api-key-list"></div>
           </div>
         </div>
@@ -393,9 +407,9 @@
   <dialog id="entryDialog" class="modal">
     <form id="entryForm" method="dialog" novalidate>
       <div class="modal-head">
-        <div class="modal-icon modal-icon--mint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H10l2 2h5.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5Z"></path></svg></div>
-        <div><span>NEW COLLECTION</span><h2>添加资源条目</h2></div>
-        <button type="button" class="icon-button" data-close-dialog aria-label="关闭">×</button>
+        <div class="tile"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></div>
+        <div><h2>添加资源条目</h2></div>
+        <button type="button" class="icon-button" data-close-dialog aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </div>
       <div class="modal-body">
         <label id="entryIdField" class="field"><span>条目标识 <b>必填</b></span><span class="input-wrap"><input name="id" autocomplete="off" placeholder="例如 japan_server" pattern="[A-Za-z][A-Za-z0-9_\-]*" maxlength="80" required></span><small>以字母开头，可使用字母、数字、下划线和连字符</small></label>
@@ -410,30 +424,30 @@
             <label class="field field--wide"><span>2FA 密钥（选填）</span><span class="input-wrap"><input name="account_2fa" type="password" autocomplete="off" placeholder="输入 TOTP 密钥或 otpauth 链接" disabled></span></label>
           </div>
           <div id="accountCustomFields" class="template-custom-fields"></div>
-          <button id="addAccountField" class="template-add-field" type="button"><span>＋</span> 添加其他信息</button>
+          <button id="addAccountField" class="btn btn--sm" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>添加其他信息</button>
         </section>
         <p class="form-message" data-form-error role="alert"></p>
       </div>
-      <div class="modal-foot"><button type="button" class="ghost-button" data-close-dialog>暂时不要</button><button class="primary-button" type="submit"><span>创建条目</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></button></div>
+      <div class="modal-foot"><button type="button" class="btn btn--ghost" data-close-dialog>取消</button><button class="btn btn--primary" type="submit"><span>创建条目</span></button></div>
     </form>
   </dialog>
 
   <dialog id="secretDialog" class="modal">
     <form id="secretForm" method="dialog" novalidate autocomplete="off">
       <div class="modal-head">
-        <div class="modal-icon modal-icon--blue"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 7.5-7.5M15 8l2 2M18 5l2 2"></path></svg></div>
-        <div><span>NEW SECRET</span><h2>添加秘密变量</h2></div>
-        <button type="button" class="icon-button" data-close-dialog aria-label="关闭">×</button>
+        <div class="tile tile--blue"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg></div>
+        <div><h2>添加秘密变量</h2></div>
+        <button type="button" class="icon-button" data-close-dialog aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </div>
       <div class="modal-body modal-body--grid">
         <label class="field field--wide"><span>变量名 <b>必填</b></span><span class="input-wrap"><input name="name" autocomplete="off" placeholder="例如 server_password" pattern="[A-Za-z_][A-Za-z0-9_]*" maxlength="128" required></span><small>保存后，代理会用这个名字把秘密注入环境变量</small></label>
-        <label class="field field--wide"><span>秘密值 <b>必填</b></span><span class="input-wrap input-wrap--secret"><textarea id="secretValue" name="value" rows="3" placeholder="粘贴密码、Token 或密钥内容" required spellcheck="false"></textarea><button type="button" class="peek-button" data-toggle-secret aria-label="显示秘密值"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg></button></span><small class="safe-copy">● 该值将加密落盘，保存后页面不会再次展示</small></label>
+        <label class="field field--wide"><span>秘密值 <b>必填</b></span><span class="input-wrap"><textarea id="secretValue" name="value" rows="3" placeholder="粘贴密码、Token 或密钥内容" required spellcheck="false"></textarea><button type="button" class="peek-button" data-toggle-secret aria-label="显示秘密值"><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg></button></span><small>该值将加密落盘，保存后页面不会再次展示</small></label>
         <label class="field"><span>所属资源</span><span class="input-wrap"><select id="secretEntry" name="entry"><option value="">暂不归类</option></select></span></label>
         <label class="field"><span>标签</span><span class="input-wrap"><input name="tags" autocomplete="off" placeholder="ssh, production"></span></label>
         <label class="field field--wide"><span>公开备注</span><span class="input-wrap"><input name="note" autocomplete="off" placeholder="不要在这里填写秘密内容" maxlength="240"></span></label>
         <p class="form-message field--wide" data-form-error role="alert"></p>
       </div>
-      <div class="modal-foot"><button type="button" class="ghost-button" data-close-dialog>暂时不要</button><button class="primary-button" type="submit"><span>加密保存</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></button></div>
+      <div class="modal-foot"><button type="button" class="btn btn--ghost" data-close-dialog>取消</button><button class="btn btn--primary" type="submit"><span>加密保存</span></button></div>
     </form>
   </dialog>
 
@@ -441,75 +455,74 @@
     <article class="detail-shell">
       <header class="detail-head">
         <div class="detail-head__bar">
-          <span class="detail-kicker">COLLECTION DETAIL</span>
-          <div class="detail-head__actions"><button id="detailEditEntry" type="button" class="detail-edit-button">编辑条目</button><button type="button" class="icon-button" data-close-detail aria-label="关闭详情">×</button></div>
+                    <div class="detail-head__actions"><button id="detailEditEntry" type="button" class="btn btn--sm">编辑条目</button><button type="button" class="icon-button" data-close-detail aria-label="关闭详情"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
         </div>
         <div class="detail-identity">
-          <span id="detailIcon" class="detail-identity__icon" aria-hidden="true">AV</span>
+          <span id="detailIcon" class="tile tile--lg" aria-hidden="true">AV</span>
           <div>
-            <span id="detailCount" class="detail-count">0 个变量</span>
+            <span id="detailCount" class="badge">0 个变量</span>
             <h2 id="detailTitle">资源条目</h2>
           </div>
         </div>
         <p id="detailDescription" class="detail-description"></p>
-        <div id="detailTags" class="tag-row detail-tags"></div>
+        <div id="detailTags" class="tag-row"></div>
         <div class="detail-category-editor">
           <label for="detailCategorySelect">资源分类</label>
           <select id="detailCategorySelect"><option value="__other__">其他</option></select>
-          <button id="detailCategorySave" type="button">保存归类</button>
+          <button id="detailCategorySave" class="btn btn--sm" type="button">保存归类</button>
         </div>
       </header>
       <div class="detail-content">
         <div class="detail-section-title">
           <div><h3>条目里的变量</h3></div>
-          <button id="detailAddSecret" class="detail-add-button"><span>＋</span> 添加变量</button>
+          <button id="detailAddSecret" class="btn btn--primary btn--sm"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>添加变量</button>
         </div>
         <form id="detailFieldsForm" hidden autocomplete="off">
           <div id="detailFieldRows"></div>
           <p class="form-message" data-form-error role="alert"></p>
           <div class="detail-variable__actions">
-            <button type="button" id="discardFields" class="ghost-button">取消</button>
-            <button type="submit" class="primary-button">保存字段</button>
+            <button type="button" id="discardFields" class="btn btn--ghost">取消</button>
+            <button type="submit" class="btn btn--primary">保存字段</button>
           </div>
         </form>
         <div id="detailVariableList" class="detail-variable-list"></div>
       </div>
       <footer class="detail-foot">
-        <span><i></i> 本地加密存储</span>
-        <button type="button" class="ghost-button" data-close-detail>完成</button>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>本地加密存储</span>
+        <button type="button" class="btn btn--ghost" data-close-detail>完成</button>
       </footer>
     </article>
   </dialog>
 
-  <dialog id="categoryDialog" class="modal category-dialog">
+  <dialog id="categoryDialog" class="modal modal--wide">
     <article>
       <div class="modal-head">
-        <div class="modal-icon modal-icon--yellow"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="2"></rect><rect x="14" y="4" width="7" height="7" rx="2"></rect><rect x="3" y="15" width="7" height="5" rx="2"></rect><path d="M14 17.5h7"></path></svg></div>
-        <div><span>ORGANIZE COLLECTIONS</span><h2>整理资源分类</h2></div>
-        <button type="button" class="icon-button" data-close-category aria-label="关闭分类管理">×</button>
+        <div class="tile tile--yellow"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></div>
+        <div><h2>整理资源分类</h2></div>
+        <button type="button" class="icon-button" data-close-category aria-label="关闭分类管理"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </div>
 
       <div class="category-dialog__body">
         <section class="category-create-panel">
-          <div class="category-panel-title"><span>01</span><div><strong>新建分类</strong><small>例如服务器、游戏、账号</small></div></div>
+          <div class="category-panel-title"><div><strong>新建分类</strong><small>例如服务器、游戏、账号</small></div></div>
           <form id="categoryCreateForm" class="category-create-form" autocomplete="off">
             <label class="field"><span>分类名称</span><span class="input-wrap"><input name="name" autocomplete="off" placeholder="输入分类名称" maxlength="40" required></span></label>
             <fieldset class="color-picker">
               <legend>选择颜色</legend>
-              <label><input type="radio" name="color" value="mint" checked><span class="color-dot color-dot--mint">✓</span></label>
-              <label><input type="radio" name="color" value="blue"><span class="color-dot color-dot--blue">✓</span></label>
-              <label><input type="radio" name="color" value="yellow"><span class="color-dot color-dot--yellow">✓</span></label>
-              <label><input type="radio" name="color" value="coral"><span class="color-dot color-dot--coral">✓</span></label>
-              <label><input type="radio" name="color" value="lilac"><span class="color-dot color-dot--lilac">✓</span></label>
+              <label><input type="radio" name="color" value="mint" checked><span class="swatch dot--mint"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span></label>
+              <label><input type="radio" name="color" value="blue"><span class="swatch dot--blue"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span></label>
+              <label><input type="radio" name="color" value="yellow"><span class="swatch dot--yellow"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span></label>
+              <label><input type="radio" name="color" value="coral"><span class="swatch dot--coral"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span></label>
+              <label><input type="radio" name="color" value="lilac"><span class="swatch dot--lilac"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></span></label>
             </fieldset>
             <p class="form-message" data-category-create-error role="alert"></p>
-            <button class="category-create-button" type="submit">＋ 创建分类</button>
+            <button class="btn btn--primary" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>创建分类</button>
           </form>
           <div id="categoryManagerList" class="category-manager-list"></div>
         </section>
 
         <section class="category-assign-panel">
-          <div class="category-panel-title"><span>02</span><div><strong>批量移动资源</strong><small>勾选多个资源，一次归入同一分类</small></div></div>
+          <div class="category-panel-title"><div><strong>批量移动资源</strong><small>勾选多个资源，一次归入同一分类</small></div></div>
           <form id="categoryAssignForm" autocomplete="off">
             <label class="field"><span>移动到</span><span class="input-wrap"><select id="categoryAssignTarget" name="category"><option value="__other__">其他（默认）</option></select></span></label>
             <div class="entry-picker-head">
@@ -518,106 +531,106 @@
             </div>
             <div id="categoryEntryList" class="category-entry-list"></div>
             <p class="form-message" data-category-assign-error role="alert"></p>
-            <button class="primary-button category-assign-button" type="submit"><span>移动所选资源</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></button>
+            <button class="btn btn--primary" type="submit"><span>移动所选资源</span></button>
           </form>
         </section>
       </div>
     </article>
   </dialog>
 
-  <dialog id="skillCategoryDialog" class="modal skill-small-dialog">
+  <dialog id="skillCategoryDialog" class="modal">
     <form id="skillCategoryForm" novalidate autocomplete="off">
-      <div class="modal-head"><div class="modal-icon modal-icon--mint">✦</div><div><span>NEW CATEGORY</span><h2>新建 Skill 分类</h2></div><button type="button" class="icon-button" data-close-skill-dialog aria-label="关闭">×</button></div>
+      <div class="modal-head"><div class="tile"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></div><div><h2>新建 Skill 分类</h2></div><button type="button" class="icon-button" data-close-skill-dialog aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
       <div class="modal-body">
         <label class="field"><span>分类名称</span><span class="input-wrap"><input name="name" maxlength="40" placeholder="例如 文档处理" required></span></label>
         <label class="field"><span>分类标识</span><span class="input-wrap"><input name="id" maxlength="80" pattern="[A-Za-z][A-Za-z0-9_\-]*" placeholder="例如 documents" required></span><small>用于 API 路径，创建后保持稳定。</small></label>
         <p class="form-message" data-form-error role="alert"></p>
       </div>
-      <div class="modal-foot"><button type="button" class="ghost-button" data-close-skill-dialog>取消</button><button class="primary-button" type="submit">创建分类</button></div>
+      <div class="modal-foot"><button type="button" class="btn btn--ghost" data-close-skill-dialog>取消</button><button class="btn btn--primary" type="submit">创建分类</button></div>
     </form>
   </dialog>
 
-  <dialog id="skillUploadDialog" class="modal skill-upload-dialog">
+  <dialog id="skillUploadDialog" class="modal modal--mid">
     <form id="skillUploadForm" novalidate autocomplete="off">
-      <div class="modal-head"><div class="modal-icon modal-icon--blue">✦</div><div><span>NEW SKILL PACKAGE</span><h2>上传 Skill</h2></div><button type="button" class="icon-button" data-close-skill-dialog aria-label="关闭">×</button></div>
-      <div class="modal-body skill-upload-fields">
+      <div class="modal-head"><div class="tile tile--blue"><svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg></div><div><h2>上传 Skill</h2></div><button type="button" class="icon-button" data-close-skill-dialog aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+      <div class="modal-body modal-body--grid">
         <label class="field"><span>名称 <b>必填</b></span><span class="input-wrap"><input name="name" maxlength="80" placeholder="例如 文档排版助手" required></span></label>
         <label class="field"><span>版本号</span><span class="input-wrap"><input name="version" maxlength="64" value="1.0.0" pattern="[A-Za-z0-9][A-Za-z0-9._+\-]*" required></span></label>
         <label class="field field--wide"><span>简介 <b>必填</b></span><span class="input-wrap"><textarea name="description" rows="3" maxlength="500" placeholder="这个 Skill 能解决什么问题？" required></textarea></span></label>
         <label class="field"><span>分类</span><span class="input-wrap"><select id="skillUploadCategory" name="category"><option value="__other__">其他（默认）</option></select></span></label>
         <label class="field"><span>环境依赖</span><span class="input-wrap"><select name="environment"><option value="auto">自动识别</option><option value="yes">需要额外环境</option><option value="no">开箱即用</option></select></span></label>
         <label class="field field--wide"><span>依赖说明</span><span class="input-wrap"><input name="environment_note" maxlength="500" placeholder="例如 需要 Python 3.11 与独立虚拟环境"></span></label>
-        <label class="field field--wide"><span>Skill 压缩包 <b>ZIP，最大 25 MB</b></span><span id="skillFileDropzone" class="skill-file"><input id="skillPackageInput" name="package" type="file" accept=".zip,application/zip" required><span class="skill-file__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16.5v2A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-2"></path></svg></span><span class="skill-file__copy"><strong id="skillFileTitle">把 Skill 包拖到这里</strong><small id="skillFileSubtitle">或点击选择 ZIP 文件</small></span><span id="skillFileAction" class="skill-file__action">选择文件 <span>↗</span></span></span><small class="skill-file__hint">包内需包含 SKILL.md · 上传前确认没有密码或密钥</small></label>
+        <label class="field field--wide"><span>Skill 压缩包 <b>ZIP，最大 25 MB</b></span><span id="skillFileDropzone" class="dropzone"><input id="skillPackageInput" name="package" type="file" accept=".zip,application/zip" required><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg></span><span class="dropzone__copy"><strong id="skillFileTitle">把 Skill 包拖到这里</strong><small id="skillFileSubtitle">或点击选择 ZIP 文件</small></span><span id="skillFileAction" class="badge">选择文件</span></span><small>包内需包含 SKILL.md · 上传前确认没有密码或密钥</small></label>
         <p class="form-message field--wide" data-form-error role="alert"></p>
       </div>
-      <div class="modal-foot"><button type="button" class="ghost-button" data-close-skill-dialog>取消</button><button class="primary-button" type="submit">上传并保存</button></div>
+      <div class="modal-foot"><button type="button" class="btn btn--ghost" data-close-skill-dialog>取消</button><button class="btn btn--primary" type="submit">上传并保存</button></div>
     </form>
   </dialog>
 
-  <dialog id="skillDetailDialog" class="modal skill-detail-dialog">
-    <article><div class="modal-head"><div class="modal-icon modal-icon--yellow">✦</div><div><span>SKILL DETAIL</span><h2 id="skillDetailName">Skill</h2></div><button type="button" class="icon-button" data-close-skill-dialog aria-label="关闭">×</button></div><div id="skillDetailBody" class="modal-body"></div><div class="modal-foot"><button type="button" id="skillUploadVersion" class="ghost-button">上传新版本</button><button type="button" class="primary-button" data-close-skill-dialog>完成</button></div></article>
+  <dialog id="skillDetailDialog" class="modal">
+    <article><div class="modal-head"><div class="tile tile--yellow"><svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg></div><div><h2 id="skillDetailName">Skill</h2></div><button type="button" class="icon-button" data-close-skill-dialog aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div><div id="skillDetailBody" class="modal-body"></div><div class="modal-foot"><button type="button" id="skillUploadVersion" class="btn btn--ghost">上传新版本</button><button type="button" class="btn btn--primary" data-close-skill-dialog>完成</button></div></article>
   </dialog>
 
-  <dialog id="skillPreviewDialog" class="modal skill-preview-dialog" aria-labelledby="skillPreviewTitle">
+  <dialog id="skillPreviewDialog" class="modal modal--wide" aria-labelledby="skillPreviewTitle">
     <article>
-      <div class="modal-head"><div class="modal-icon modal-icon--mint">▤</div><div><span>READ ONLY · 只读</span><h2 id="skillPreviewTitle">SKILL.md 预览</h2></div><button type="button" class="icon-button" data-close-skill-dialog aria-label="关闭预览">×</button></div>
+      <div class="modal-head"><div class="tile"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></div><div><h2 id="skillPreviewTitle">SKILL.md 预览</h2></div><button type="button" class="icon-button" data-close-skill-dialog aria-label="关闭预览"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
       <div class="modal-body"><p id="skillPreviewInfo" class="skill-preview-info"></p><p id="skillPreviewStatus" role="status"></p><article id="skillPreviewContent" class="skill-preview-content" tabindex="0" aria-label="SKILL.md 只读内容"></article></div>
-      <div class="modal-foot"><button type="button" class="primary-button" data-close-skill-dialog>关闭预览</button></div>
+      <div class="modal-foot"><button type="button" class="btn btn--primary" data-close-skill-dialog>关闭预览</button></div>
     </article>
   </dialog>
 
-  <dialog id="backupSpaceEditorDialog" class="modal backup-space-editor">
+  <dialog id="backupSpaceEditorDialog" class="modal modal--wide">
     <article>
-      <div class="modal-head"><div class="modal-icon modal-icon--mint">▤</div><div><span>EDIT AGENT BACKUP</span><h2 id="backupSpaceEditorTitle">Agent 备份</h2></div><button type="button" class="icon-button" data-close-backup-space aria-label="关闭 Agent 备份编辑">×</button></div>
+      <div class="modal-head"><div class="tile"><svg class="icon" aria-hidden="true"><use href="#i-archive"></use></svg></div><div><h2 id="backupSpaceEditorTitle">Agent 备份</h2></div><button type="button" class="icon-button" data-close-backup-space aria-label="关闭 Agent 备份编辑"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
       <div class="modal-body"><p id="backupSpaceEditorSummary" class="backup-space-editor__summary"></p><div id="backupSpaceEditorBody"></div></div>
-      <div class="modal-foot"><button id="backupSpaceUpload" type="button" class="ghost-button">上传备份</button><button type="button" class="primary-button" data-close-backup-space>关闭</button></div>
+      <div class="modal-foot"><button id="backupSpaceUpload" type="button" class="btn btn--ghost">上传备份</button><button type="button" class="btn btn--primary" data-close-backup-space>关闭</button></div>
     </article>
   </dialog>
 
-  <dialog id="memoryUploadDialog" class="modal memory-upload-dialog">
+  <dialog id="memoryUploadDialog" class="modal modal--wide">
     <form id="memoryUploadForm" novalidate autocomplete="off">
-      <div class="modal-head"><div class="modal-icon modal-icon--mint">✦</div><div><span id="memoryUploadKicker">NEW AGENT BACKUP</span><h2 id="memoryUploadTitle">上传 Agent 备份</h2></div><button type="button" class="icon-button" data-close-memory-upload aria-label="关闭">×</button></div>
+      <div class="modal-head"><div class="tile"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg></div><div><h2 id="memoryUploadTitle">上传 Agent 备份</h2></div><button type="button" class="icon-button" data-close-memory-upload aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
       <div class="modal-body memory-upload-fields">
         <label class="field"><span>所属 Key <b>必选</b></span><span class="input-wrap"><select name="owner_key_id" required aria-label="所属 Key"></select></span><small>绑定后仅此 Key 可通过 Agent API 访问，不能更换归属。</small></label>
         <label class="field"><span>备份名称 <b>必填</b></span><span class="input-wrap"><input name="name" maxlength="110" placeholder="例如 龙虾的完整备份" required></span></label>
         <label class="field"><span>版本号 <b>必填</b></span><span class="input-wrap"><input name="version" maxlength="64" value="2026.10.27" pattern="[A-Za-z0-9][A-Za-z0-9._+\-]*" required></span></label>
         <label class="field field--wide"><span>备注 <small>选填</small></span><span class="input-wrap"><textarea name="description" rows="2" maxlength="500" placeholder="记录这次备份的内容或用途"></textarea></span></label>
-        <div class="backup-upload-heading field--wide"><div><strong>把压缩包放入对应分区</strong><p id="backupUploadHint">可同时上传三个分区，也可只选其中几个。名称会按分区区分，版本号与备注共用。</p></div><span>单包 ≤ 100 MB</span></div>
+        <div class="backup-upload-heading field--wide"><div><strong>把压缩包放入对应分区</strong><p id="backupUploadHint">可同时上传三个分区，也可只选其中几个。名称会按分区区分，版本号与备注共用。</p></div><span class="badge">单包 ≤ 100 MB</span></div>
         <div id="backupUploadZones" class="backup-upload-zones field--wide">
           <section class="backup-upload-card" data-backup-upload-partition="memory">
-            <div class="backup-upload-card__head"><span class="backup-upload-card__icon">▤</span><div><h3>记忆</h3><p>长期记忆、会话与偏好</p></div><button type="button" class="backup-upload-remove" data-backup-file-remove="memory" aria-label="移除记忆压缩包" hidden>×</button></div>
-            <label class="backup-upload-drop" data-backup-dropzone="memory"><input name="package_memory" type="file" accept=".zip,.tar,.tar.gz,.tgz,.tar.bz2,.tbz2,.tar.xz,.txz,.7z,.rar" aria-label="选择记忆压缩包"><span class="backup-upload-drop__arrow" aria-hidden="true">↥</span><strong data-backup-file-name>拖放压缩包至此</strong><small data-backup-file-size>ZIP / TAR / 7z / RAR</small><span class="backup-upload-choose" data-backup-file-action>或点击选择</span></label>
+            <div class="backup-upload-card__head"><span class="tile tile--sm"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></span><div><h3>记忆</h3><p>长期记忆、会话与偏好</p></div><button type="button" class="icon-button" data-backup-file-remove="memory" aria-label="移除记忆压缩包" hidden><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+            <label class="dropzone dropzone--stacked" data-backup-dropzone="memory"><input name="package_memory" type="file" accept=".zip,.tar,.tar.gz,.tgz,.tar.bz2,.tbz2,.tar.xz,.txz,.7z,.rar" aria-label="选择记忆压缩包"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg><strong data-backup-file-name>拖放压缩包至此</strong><small data-backup-file-size>ZIP / TAR / 7z / RAR</small><span class="badge" data-backup-file-action>或点击选择</span></label>
             <p class="backup-upload-status" data-backup-file-status role="status" aria-live="polite">未选择 · 可选</p>
           </section>
           <section class="backup-upload-card" data-backup-upload-partition="skills">
-            <div class="backup-upload-card__head"><span class="backup-upload-card__icon">◈</span><div><h3>Skill</h3><p>此 Agent 的私有技能</p></div><button type="button" class="backup-upload-remove" data-backup-file-remove="skills" aria-label="移除 Skill 压缩包" hidden>×</button></div>
-            <label class="backup-upload-drop" data-backup-dropzone="skills"><input name="package_skills" type="file" accept=".zip,.tar,.tar.gz,.tgz,.tar.bz2,.tbz2,.tar.xz,.txz,.7z,.rar" aria-label="选择 Skill 压缩包"><span class="backup-upload-drop__arrow" aria-hidden="true">↥</span><strong data-backup-file-name>拖放压缩包至此</strong><small data-backup-file-size>ZIP / TAR / 7z / RAR</small><span class="backup-upload-choose" data-backup-file-action>或点击选择</span></label>
+            <div class="backup-upload-card__head"><span class="tile tile--sm"><svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg></span><div><h3>Skill</h3><p>此 Agent 的私有技能</p></div><button type="button" class="icon-button" data-backup-file-remove="skills" aria-label="移除 Skill 压缩包" hidden><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+            <label class="dropzone dropzone--stacked" data-backup-dropzone="skills"><input name="package_skills" type="file" accept=".zip,.tar,.tar.gz,.tgz,.tar.bz2,.tbz2,.tar.xz,.txz,.7z,.rar" aria-label="选择 Skill 压缩包"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg><strong data-backup-file-name>拖放压缩包至此</strong><small data-backup-file-size>ZIP / TAR / 7z / RAR</small><span class="badge" data-backup-file-action>或点击选择</span></label>
             <p class="backup-upload-status" data-backup-file-status role="status" aria-live="polite">未选择 · 可选</p>
           </section>
           <section class="backup-upload-card" data-backup-upload-partition="other">
-            <div class="backup-upload-card__head"><span class="backup-upload-card__icon">⌂</span><div><h3>其他</h3><p>工作空间、配置与文件</p></div><button type="button" class="backup-upload-remove" data-backup-file-remove="other" aria-label="移除其他压缩包" hidden>×</button></div>
-            <label class="backup-upload-drop" data-backup-dropzone="other"><input name="package_other" type="file" accept=".zip,.tar,.tar.gz,.tgz,.tar.bz2,.tbz2,.tar.xz,.txz,.7z,.rar" aria-label="选择其他压缩包"><span class="backup-upload-drop__arrow" aria-hidden="true">↥</span><strong data-backup-file-name>拖放压缩包至此</strong><small data-backup-file-size>ZIP / TAR / 7z / RAR</small><span class="backup-upload-choose" data-backup-file-action>或点击选择</span></label>
+            <div class="backup-upload-card__head"><span class="tile tile--sm"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span><div><h3>其他</h3><p>工作空间、配置与文件</p></div><button type="button" class="icon-button" data-backup-file-remove="other" aria-label="移除其他压缩包" hidden><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+            <label class="dropzone dropzone--stacked" data-backup-dropzone="other"><input name="package_other" type="file" accept=".zip,.tar,.tar.gz,.tgz,.tar.bz2,.tbz2,.tar.xz,.txz,.7z,.rar" aria-label="选择其他压缩包"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg><strong data-backup-file-name>拖放压缩包至此</strong><small data-backup-file-size>ZIP / TAR / 7z / RAR</small><span class="badge" data-backup-file-action>或点击选择</span></label>
             <p class="backup-upload-status" data-backup-file-status role="status" aria-live="polite">未选择 · 可选</p>
           </section>
         </div>
         <p id="backupUploadSummary" class="backup-upload-summary field--wide" role="status" aria-live="polite">至少选择一个分区，每个分区一个压缩包。</p>
         <p class="form-message field--wide" data-form-error data-memory-upload-error role="alert"></p>
       </div>
-      <div class="modal-foot"><button id="backupUploadCancel" type="button" class="ghost-button" data-close-memory-upload>取消</button><button class="primary-button" type="submit"><span id="backupUploadSubmitLabel">上传已选分区</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></button></div>
+      <div class="modal-foot"><button id="backupUploadCancel" type="button" class="btn btn--ghost" data-close-memory-upload>取消</button><button class="btn btn--primary" type="submit"><span id="backupUploadSubmitLabel">上传已选分区</span></button></div>
     </form>
   </dialog>
 
-  <dialog id="memoryDetailDialog" class="modal memory-detail-dialog">
+  <dialog id="memoryDetailDialog" class="modal">
     <article>
-      <div class="modal-head"><div class="modal-icon modal-icon--blue">▤</div><div><span>AGENT BACKUP DETAIL</span><h2 id="memoryDetailName">Agent 备份</h2></div><button type="button" class="icon-button" data-close-memory-detail aria-label="关闭">×</button></div>
+      <div class="modal-head"><div class="tile tile--blue"><svg class="icon" aria-hidden="true"><use href="#i-archive"></use></svg></div><div><h2 id="memoryDetailName">Agent 备份</h2></div><button type="button" class="icon-button" data-close-memory-detail aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
       <div id="memoryDetailBody" class="modal-body"></div>
-      <div class="modal-foot"><button type="button" id="memoryDeleteButton" class="danger-button">删除备份</button><button type="button" id="memoryAppendButton" class="ghost-button">追加版本</button><button type="button" class="primary-button" data-close-memory-detail>完成</button></div>
+      <div class="modal-foot"><button type="button" id="memoryDeleteButton" class="btn btn--danger">删除备份</button><button type="button" id="memoryAppendButton" class="btn btn--ghost">追加版本</button><button type="button" class="btn btn--primary" data-close-memory-detail>完成</button></div>
     </article>
   </dialog>
 
   <dialog id="serviceDialog" class="modal" aria-labelledby="serviceDialogTitle">
     <form id="serviceForm" method="dialog" novalidate autocomplete="off">
-      <div class="modal-head"><div class="modal-icon modal-icon--mint">⇄</div><div><span>REMOTE MCP</span><h2 id="serviceDialogTitle">挂载 MCP 服务</h2></div><button type="button" class="icon-button" data-close-service aria-label="关闭">×</button></div>
+      <div class="modal-head"><div class="tile"><svg class="icon" aria-hidden="true"><use href="#i-nodes"></use></svg></div><div><h2 id="serviceDialogTitle">挂载 MCP 服务</h2></div><button type="button" class="icon-button" data-close-service aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
       <div class="modal-body">
         <label class="field"><span>服务名称 <b>必填</b></span><span class="input-wrap"><input name="name" autocomplete="off" placeholder="例如 MuseCenter" maxlength="80" required></span></label>
         <label class="field"><span>服务标识 <b>必填</b></span><span class="input-wrap"><input name="id" autocomplete="off" placeholder="例如 musecenter" pattern="[a-z][a-z0-9_\-]{0,39}" title="以小写字母开头，只含小写字母、数字、- 或 _" maxlength="40" required></span><small>用于专用入口 /mcp/标识 和操作名前缀，创建后不能修改</small></label>
@@ -626,70 +639,70 @@
         <label id="serviceClearToken" class="permission-delete" hidden><input name="clear_token" type="checkbox"><span><strong>清除已保存的 Token</strong><small>上游不需要认证时使用</small></span></label>
         <p class="form-message" data-form-error role="alert"></p>
       </div>
-      <div class="modal-foot"><button type="button" class="ghost-button" data-close-service>取消</button><button class="primary-button" type="submit">保存并检测</button></div>
+      <div class="modal-foot"><button type="button" class="btn btn--ghost" data-close-service>取消</button><button class="btn btn--primary" type="submit">保存并检测</button></div>
     </form>
   </dialog>
 
-  <dialog id="apiKeyDialog" class="modal api-key-dialog">
+  <dialog id="apiKeyDialog" class="modal">
     <form id="apiKeyForm" method="dialog" novalidate autocomplete="off">
       <div class="modal-head">
-        <div class="modal-icon modal-icon--blue"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 7.5-7.5M15 8l2 2M18 5l2 2"></path></svg></div>
-        <div><span>TRUSTED AGENT</span><h2>新建 API Key</h2></div>
-        <button type="button" class="icon-button" data-close-api-key aria-label="关闭 API Key 创建">×</button>
+        <div class="tile tile--blue"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg></div>
+        <div><h2>新建 API Key</h2></div>
+        <button type="button" class="icon-button" data-close-api-key aria-label="关闭 API Key 创建"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </div>
       <div class="modal-body">
         <label class="field"><span>名称 <b>必填</b></span><span class="input-wrap"><input name="name" autocomplete="off" placeholder="例如 office-copilot" maxlength="80" required></span><small>用名称记住这把钥匙交给了哪个 Agent</small></label>
         <label class="field"><span>备注</span><span class="input-wrap"><textarea name="note" rows="3" autocomplete="off" placeholder="例如 家庭电脑上的远程办公 Agent" maxlength="240"></textarea></span></label>
-        <div class="api-key-warning"><span>!</span><p>创建后默认没有内容权限，需要在权限管理中选择分类和能力。API Key 会独立存储，不会进入内容保险柜。</p></div>
+        <div class="note note--warn"><svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg><p>创建后默认没有内容权限，需要在权限管理中选择分类和能力。API Key 会独立存储，不会进入内容保险柜。</p></div>
         <p class="form-message" data-api-key-error role="alert"></p>
       </div>
-      <div class="modal-foot"><button type="button" class="ghost-button" data-close-api-key>暂时不要</button><button class="primary-button" type="submit"><span>生成 API Key</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></button></div>
+      <div class="modal-foot"><button type="button" class="btn btn--ghost" data-close-api-key>取消</button><button class="btn btn--primary" type="submit"><span>生成 API Key</span></button></div>
     </form>
   </dialog>
 
-  <dialog id="apiKeyRevealDialog" class="modal api-key-reveal-dialog">
+  <dialog id="apiKeyRevealDialog" class="modal">
     <article>
       <div class="modal-head">
-        <div class="modal-icon modal-icon--yellow">◉</div>
-        <div><span>KEY READY</span><h2>API Key 已生成</h2></div>
-        <button type="button" class="icon-button" data-close-api-key-reveal aria-label="关闭 API Key 显示">×</button>
+        <div class="tile tile--yellow"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></div>
+        <div><h2>API Key 已生成</h2></div>
+        <button type="button" class="icon-button" data-close-api-key-reveal aria-label="关闭 API Key 显示"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </div>
       <div class="modal-body">
-        <p class="api-key-reveal-lead">这把钥匙属于 <strong id="apiKeyRevealName">trusted-agent</strong>，管理员现在可以随时查看它。</p>
-        <div class="api-key-reveal-box"><code id="apiKeyRevealValue">avk_••••••••</code><button id="apiKeyRevealCopy" type="button" class="value-action value-action--copy">复制</button></div>
+        <p>这把钥匙属于 <strong id="apiKeyRevealName">trusted-agent</strong>，管理员现在可以随时查看它。</p>
+        <div class="api-key-reveal-box"><code id="apiKeyRevealValue">avk_••••••••</code><button id="apiKeyRevealCopy" type="button" class="btn btn--sm">复制</button></div>
         <p class="api-key-reveal-note">请通过安全渠道交给受信任的 Agent。它当前的权限由管理员在“权限管理”中分配。</p>
       </div>
-      <div class="modal-foot"><button type="button" class="primary-button" data-close-api-key-reveal>我知道了</button></div>
+      <div class="modal-foot"><button type="button" class="btn btn--primary" data-close-api-key-reveal>我知道了</button></div>
     </article>
   </dialog>
 
-  <dialog id="apiKeyPermissionDialog" class="modal api-key-permission-dialog">
+  <dialog id="apiKeyPermissionDialog" class="modal modal--mid">
     <form id="apiKeyPermissionForm" method="dialog" novalidate>
       <div class="modal-head">
-        <div class="modal-icon modal-icon--mint">◇</div>
-        <div><span>ACCESS CONTROL</span><h2>权限管理</h2></div>
-        <button type="button" class="icon-button" data-close-api-permission aria-label="关闭权限管理">×</button>
+        <div class="tile"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></div>
+        <div><h2>权限管理</h2></div>
+        <button type="button" class="icon-button" data-close-api-permission aria-label="关闭权限管理"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </div>
       <div class="modal-body">
         <div class="permission-stack">
-          <section class="permission-section permission-section--general is-open" data-permission-section="general">
+          <section class="permission-section is-open" data-permission-section="general">
             <button class="permission-section__toggle" type="button" aria-expanded="true" aria-controls="permissionGeneralBody">
-              <span class="permission-section__number">01</span><span class="permission-section__heading"><strong>通用</strong><small>授权预览与共通规则</small></span><span class="permission-section__arrow" aria-hidden="true">⌄</span>
+              <span class="tile tile--sm"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span><span class="permission-section__heading"><strong>通用</strong><small>授权预览与共通规则</small></span><svg class="icon permission-section__arrow" aria-hidden="true"><use href="#i-down"></use></svg>
             </button>
             <div id="permissionGeneralBody" class="permission-section__body">
-              <p class="permission-lead">正在配置 <strong id="permissionKeyName">remote-agent</strong>。各项权限独立授权。</p>
+              <p>正在配置 <strong id="permissionKeyName">remote-agent</strong>。各项权限独立授权。</p>
               <div class="permission-summary-grid">
                 <div><span>保险柜</span><strong id="permissionVaultSummary">未开放</strong></div>
                 <div><span>Skill</span><strong id="permissionSkillSummary">未开放</strong></div>
                 <div><span>Agent 备份空间</span><strong id="permissionMemorySummary">未开放</strong></div>
                 <div><span>服务中心</span><strong id="permissionServiceSummary">未开放</strong></div>
               </div>
-              <p class="permission-general-rule">保存后，权限从下一次请求起生效。「全部分类」也包含未来新建的分类；新建分类和管理 API Key 仍由管理员操作。</p>
+              <p class="note">保存后，权限从下一次请求起生效。「全部分类」也包含未来新建的分类；新建分类和管理 API Key 仍由管理员操作。</p>
             </div>
           </section>
-          <section class="permission-section permission-section--vault" data-permission-section="vault">
+          <section class="permission-section" data-permission-section="vault">
             <button class="permission-section__toggle" type="button" aria-expanded="false" aria-controls="permissionVaultBody">
-              <span class="permission-section__number">02</span><span class="permission-section__heading"><strong>保险柜</strong><small>条目读写、分类和删除</small></span><span class="permission-section__arrow" aria-hidden="true">⌄</span>
+              <span class="tile tile--sm"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span><span class="permission-section__heading"><strong>保险柜</strong><small>条目读写、分类和删除</small></span><svg class="icon permission-section__arrow" aria-hidden="true"><use href="#i-down"></use></svg>
             </button>
             <div id="permissionVaultBody" class="permission-section__body" hidden>
               <fieldset class="permission-levels">
@@ -701,29 +714,29 @@
               <div class="permission-category-head"><span>开放的保险柜分类</span><small>至少勾选一个</small></div>
               <div id="apiPermissionCategoryList" class="permission-category-list"></div>
               <label class="permission-delete"><input id="apiPermissionDelete" type="checkbox"><span><strong>允许删除</strong><small>独立于新增权限，谨慎开启</small></span></label>
-              <div class="permission-move-note" role="note">
-                <span class="permission-move-note__icon" aria-hidden="true">⇄</span>
+              <div class="note" role="note">
+                <svg class="icon" aria-hidden="true"><use href="#i-swap"></use></svg>
                 <div><strong>移分类也属于「可读 + 新增」</strong><p>还需同时开放条目的原分类和目标分类；只开放目标分类不能移动。</p></div>
               </div>
             </div>
           </section>
-          <section class="permission-section permission-section--skill" data-permission-section="skill">
+          <section class="permission-section" data-permission-section="skill">
             <button class="permission-section__toggle" type="button" aria-expanded="false" aria-controls="permissionSkillBody">
-              <span class="permission-section__number">03</span><span class="permission-section__heading"><strong>Skill</strong><small>仓库读取与上传范围</small></span><span class="permission-section__arrow" aria-hidden="true">⌄</span>
+              <span class="tile tile--sm"><svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg></span><span class="permission-section__heading"><strong>Skill</strong><small>仓库读取与上传范围</small></span><svg class="icon permission-section__arrow" aria-hidden="true"><use href="#i-down"></use></svg>
             </button>
             <div id="permissionSkillBody" class="permission-section__body" hidden>
               <div class="permission-category-head"><span>可读取分类</span><small>与保险柜权限独立</small></div>
               <div id="apiPermissionSkillCategoryList" class="permission-category-list"></div>
-              <div class="permission-category-head permission-category-head--second"><span>可上传分类</span><small>上传自动包含读取</small></div>
+              <div class="permission-category-head"><span>可上传分类</span><small>上传自动包含读取</small></div>
               <div id="apiPermissionSkillUploadCategoryList" class="permission-category-list"></div>
             </div>
           </section>
-          <section class="permission-section permission-section--memory" data-permission-section="memory">
+          <section class="permission-section" data-permission-section="memory">
             <button class="permission-section__toggle" type="button" aria-expanded="false" aria-controls="permissionMemoryBody">
-              <span class="permission-section__number">04</span><span class="permission-section__heading"><strong>Agent 备份空间</strong><small>仅限此 Key 的记忆、Skill 与其他备份</small></span><span class="permission-section__arrow" aria-hidden="true">⌄</span>
+              <span class="tile tile--sm"><svg class="icon" aria-hidden="true"><use href="#i-archive"></use></svg></span><span class="permission-section__heading"><strong>Agent 备份空间</strong><small>仅限此 Key 的记忆、Skill 与其他备份</small></span><svg class="icon permission-section__arrow" aria-hidden="true"><use href="#i-down"></use></svg>
             </button>
             <div id="permissionMemoryBody" class="permission-section__body" hidden>
-              <p class="permission-lead">仅限此 Key 的专属空间。开启后可管理记忆、Skill 与其他分区，无法访问其他 Key 的备份。</p>
+              <p>仅限此 Key 的专属空间。开启后可管理记忆、Skill 与其他分区，无法访问其他 Key 的备份。</p>
               <div class="permission-memory-grid">
                 <label class="permission-delete"><input id="apiPermissionMemoryRead" type="checkbox"><span><strong>允许读取</strong><small>查看备份列表、版本详情和下载文件</small></span></label>
                 <label class="permission-delete"><input id="apiPermissionMemoryUpload" type="checkbox"><span><strong>允许上传</strong><small>新建备份、修改信息或追加版本</small></span></label>
@@ -733,7 +746,7 @@
           </section>
           <section class="permission-section" data-permission-section="service">
             <button class="permission-section__toggle" type="button" aria-expanded="false" aria-controls="permissionServiceBody">
-              <span class="permission-section__number">05</span><span class="permission-section__heading"><strong>服务中心</strong><small>按服务授权访问</small></span><span class="permission-section__arrow" aria-hidden="true">⌄</span>
+              <span class="tile tile--sm"><svg class="icon" aria-hidden="true"><use href="#i-nodes"></use></svg></span><span class="permission-section__heading"><strong>服务中心</strong><small>按服务授权访问</small></span><svg class="icon permission-section__arrow" aria-hidden="true"><use href="#i-down"></use></svg>
             </button>
             <div id="permissionServiceBody" class="permission-section__body" hidden>
               <label class="permission-delete"><input id="apiPermissionCyberStream" type="checkbox" value="cyberstream"><span><strong>CyberStream</strong><small>允许调用该服务的全部操作，包括字幕上传、资料修改和后续新增的操作。</small></span></label>
@@ -743,23 +756,23 @@
         </div>
         <p class="form-message" data-api-permission-error role="alert"></p>
       </div>
-      <div class="modal-foot"><button type="button" class="ghost-button" data-close-api-permission>暂时不要</button><button class="primary-button" type="submit"><span>保存权限</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></button></div>
+      <div class="modal-foot"><button type="button" class="btn btn--ghost" data-close-api-permission>取消</button><button class="btn btn--primary" type="submit"><span>保存权限</span></button></div>
     </form>
   </dialog>
 
-  <dialog id="apiKeyActionDialog" class="modal api-key-action-dialog">
+  <dialog id="apiKeyActionDialog" class="modal">
     <article>
       <div class="modal-head">
-        <div id="apiKeyActionIcon" class="modal-icon modal-icon--yellow">!</div>
-        <div><span id="apiKeyActionKicker">CONFIRM ACTION</span><h2 id="apiKeyActionTitle">确认操作</h2></div>
-        <button type="button" class="icon-button" data-close-api-action aria-label="关闭确认">×</button>
+        <div id="apiKeyActionIcon" class="tile tile--yellow"><svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg></div>
+        <div><h2 id="apiKeyActionTitle">确认操作</h2></div>
+        <button type="button" class="icon-button" data-close-api-action aria-label="关闭确认"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </div>
       <div class="modal-body">
-        <p id="apiKeyActionLead" class="api-key-action-lead"></p>
-        <div class="api-key-action-target"><span>⌁</span><div><strong id="apiKeyActionName">remote-agent</strong><small id="apiKeyActionPrefix">avk_••••••••</small></div></div>
-        <div id="apiKeyActionWarning" class="api-key-action-warning"><strong>不可逆操作</strong><p>删除后无法恢复，使用它的 Agent 将永久失去这把钥匙。</p></div>
+        <p id="apiKeyActionLead"></p>
+        <div class="api-key-action-target"><span class="tile tile--sm tile--blue"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg></span><div><strong id="apiKeyActionName">remote-agent</strong><small id="apiKeyActionPrefix">avk_••••••••</small></div></div>
+        <div id="apiKeyActionWarning" class="note note--danger"><strong>不可逆操作</strong><p>删除后无法恢复，使用它的 Agent 将永久失去这把钥匙。</p></div>
       </div>
-      <div class="modal-foot"><button type="button" class="ghost-button" data-close-api-action>取消</button><button id="apiKeyActionConfirm" type="button" class="danger-button">确认删除</button></div>
+      <div class="modal-foot"><button type="button" class="btn btn--ghost" data-close-api-action>取消</button><button id="apiKeyActionConfirm" type="button" class="btn btn--danger">确认删除</button></div>
     </article>
   </dialog>
 

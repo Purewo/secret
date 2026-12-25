@@ -5,9 +5,9 @@ function memoryDownloadUrl(backupId, version) {
 }
 
 const backupPartitions = {
-  memory: { name: "记忆", icon: "▤", description: "长期记忆、会话与偏好" },
-  skills: { name: "Skill", icon: "◈", description: "此 Agent 私有的技能压缩包" },
-  other: { name: "其他", icon: "⌂", description: "工作空间、配置与其他文件" },
+  memory: { name: "记忆", icon: "file", description: "长期记忆、会话与偏好" },
+  skills: { name: "Skill", icon: "package", description: "此 Agent 私有的技能压缩包" },
+  other: { name: "其他", icon: "folder", description: "工作空间、配置与其他文件" },
 };
 
 function backupOwnerName(ownerKeyId) {
@@ -38,13 +38,12 @@ function renderMemoryBackups() {
   const visible = spaces.filter((space) => !query || [space.name, ...space.backups.flatMap((backup) => [backup.name, backup.description])].join(" ").toLocaleLowerCase().includes(query));
   document.querySelector("#backupAgentSummary").textContent = `${spaces.filter((space) => space.status !== "unbound").length} 位 Agent · ${state.memoryBackups.length} 个压缩包备份`;
   if (!visible.length) {
-    const empty = createElement("div", "memory-empty glass");
+    const empty = createElement("div", "empty-state");
     empty.append(
-      createElement("span", "memory-empty__icon", "✦"),
       createElement("strong", "", query ? "没有匹配的 Agent" : "还没有 Agent 备份空间"),
       createElement("p", "", query ? "试试 Agent 名称、备份名称或备注。" : "为 Agent 创建一个 Key，即可拥有独立的备份卡片。"),
     );
-    const button = createElement("button", "secondary-button", "＋ 上传备份");
+    const button = createElement("button", "btn btn--primary", "上传备份");
     button.type = "button";
     button.addEventListener("click", () => openMemoryUpload());
     empty.append(button);
@@ -53,23 +52,24 @@ function renderMemoryBackups() {
   }
 
   visible.forEach((space) => {
-    const card = createElement("button", "entry-card backup-agent-card");
+    const card = createElement("button", "card card--action entry-card");
     card.type = "button";
     card.setAttribute("aria-label", `编辑 ${space.name} 的 Agent 备份`);
-    const top = createElement("div", "entry-card__top");
-    top.append(createElement("span", "entry-card__icon", space.name.slice(0, 2)), createElement("span", "entry-card__count", space.status === "revoked" ? "Key 已停用" : space.status === "unbound" ? "待绑定" : "专属备份"));
     const title = createElement("h3", "", space.name);
     title.title = space.name;
-    const description = createElement("p", "", space.backups.length ? `${space.backups.length} 个压缩包 · ${formatSize(space.bytes)}` : "尚未上传，点击为此 Agent 添加备份。");
+    const heading = createElement("div", "card__heading");
+    heading.append(title, createElement("small", "card__meta", space.updated_at ? `更新 ${formatDateTime(space.updated_at)}` : "尚无备份"));
+    const head = createElement("div", "card__head");
+    head.append(createElement("span", "tile", space.name.slice(0, 2)), heading);
+    if (space.status !== "active") head.append(createElement("span", "badge badge--warn", space.status === "revoked" ? "Key 已停用" : "待绑定"));
+    const description = createElement("p", "card__desc", space.backups.length ? `${space.backups.length} 个压缩包 · ${formatSize(space.bytes)}` : "尚未上传，点击为此 Agent 添加备份。");
     const partitions = createElement("div", "backup-agent-card__partitions");
     Object.entries(backupPartitions).forEach(([partition, info]) => {
       const item = createElement("span");
-      item.append(createElement("small", "", `${info.icon} ${info.name}`), createElement("strong", "", String(space.partitions[partition])));
+      item.append(createElement("small", "", info.name), createElement("strong", "", String(space.partitions[partition])));
       partitions.append(item);
     });
-    const foot = createElement("div", "backup-agent-card__foot");
-    foot.append(createElement("small", "", space.updated_at ? `更新 ${formatDateTime(space.updated_at)}` : "记忆 · Skill · 工作空间"), createElement("span", "", "编辑备份 →"));
-    card.append(top, title, description, partitions, foot);
+    card.append(head, description, partitions);
     card.addEventListener("click", () => openBackupSpaceEditor(space.owner_key_id));
     list.append(card);
   });
@@ -115,16 +115,16 @@ function backupArchiveEditor(backup, space) {
   const latest = backup.latest || {};
   const info = createElement("small", "backup-archive-editor__info", `v${backup.latest_version || "—"} · ${latest.archive_format || "archive"} · ${formatSize(latest.size_bytes || 0)}`);
   const actions = createElement("div", "backup-archive-editor__actions");
-  const versions = createElement("button", "ghost-button", backup.owner_key_id ? "版本与下载" : "查看并绑定");
+  const versions = createElement("button", "btn btn--sm btn--ghost", backup.owner_key_id ? "版本与下载" : "查看并绑定");
   versions.type = "button";
   versions.addEventListener("click", () => { if (!state.backupSpaceSaveCount) { closeBackupSpaceEditor(); openMemoryDetail(backup.id); } });
   actions.append(versions);
   if (backup.owner_key_id) {
-    const append = createElement("button", "ghost-button", "追加版本");
+    const append = createElement("button", "btn btn--sm btn--ghost", "追加版本");
     append.type = "button";
     append.setAttribute("data-requires-active-key", "");
     append.addEventListener("click", () => { if (!state.backupSpaceSaveCount && space.status === "active") { closeBackupSpaceEditor(); openMemoryUpload(backup); } });
-    const save = createElement("button", "secondary-button", "保存修改");
+    const save = createElement("button", "btn btn--sm", "保存修改");
     save.type = "submit";
     save.setAttribute("data-backup-save", "");
     save.dataset.dirty = "false";
@@ -183,14 +183,16 @@ function openBackupSpaceEditor(ownerKeyId) {
   Object.entries(backupPartitions).forEach(([partition, details]) => {
     const section = createElement("section", "backup-space-partition");
     const header = createElement("div", "backup-space-partition__head");
-    const title = createElement("h3", "", `${details.icon} ${details.name}`);
-    header.append(title, createElement("span", "", `${space.partitions[partition]} 个备份`));
+    const title = createElement("h3", "", details.name);
+    title.prepend(icon(details.icon));
+    header.append(title, createElement("span", "badge", `${space.partitions[partition]} 个备份`));
     section.append(header);
     const archives = space.backups.filter((backup) => backup.partition === partition);
     archives.forEach((backup) => section.append(backupArchiveEditor(backup, space)));
     if (!archives.length) section.append(createElement("p", "backup-space-partition__empty", `还没有${details.name}备份`));
     if (space.status === "active") {
-      const add = createElement("button", "text-button", `＋ 添加${details.name}压缩包`);
+      const add = createElement("button", "btn btn--link", `添加${details.name}压缩包`);
+      add.prepend(icon("plus"));
       add.type = "button";
       add.addEventListener("click", () => uploadToBackupSpace(ownerKeyId, partition));
       section.append(add);
@@ -235,7 +237,6 @@ function openMemoryUpload(backup = null, context = {}) {
   memoryUploadForm.elements.name.required = !backup;
   memoryUploadForm.elements.name.maxLength = backup ? 120 : 110;
   document.querySelector("#memoryUploadTitle").textContent = backup ? "追加备份版本" : "上传 Agent 备份";
-  document.querySelector("#memoryUploadKicker").textContent = backup ? "APPEND BACKUP VERSION" : "NEW AGENT BACKUP";
   if (backup) {
     memoryUploadForm.elements.name.value = backup.name || "";
     memoryUploadForm.elements.description.value = backup.description || "";
@@ -426,7 +427,7 @@ async function openMemoryDetail(id) {
     document.querySelector("#memoryDetailName").textContent = backup.name;
     const body = document.querySelector("#memoryDetailBody");
     body.replaceChildren();
-    body.append(createElement("p", "memory-detail-copy", backup.description || "无备注"));
+    body.append(createElement("p", "dialog-lead", backup.description || "无备注"));
     const summary = createElement("div", "memory-detail-summary");
     summary.append(
       createElement("span", "", `所属空间 ${backupOwnerName(backup.owner_key_id)}`),
@@ -447,7 +448,7 @@ async function openMemoryDetail(id) {
       select.append(new Option("选择所属 Key", ""));
       state.backupSpaces.filter((space) => space.status === "active").forEach((space) => select.append(new Option(space.name, space.owner_key_id)));
       label.append(select);
-      const button = createElement("button", "secondary-button", "绑定空间");
+      const button = createElement("button", "btn btn--primary", "绑定空间");
       button.type = "submit";
       form.append(label, button);
       form.addEventListener("submit", async (event) => {
@@ -467,13 +468,13 @@ async function openMemoryDetail(id) {
     }
     const versions = createElement("div", "memory-version-list");
     backup.versions.forEach((version) => {
-      const row = createElement("div", "memory-version-row");
+      const row = createElement("div", "version-row");
       const info = createElement("div");
       info.append(createElement("strong", "", `v${version.version}`), createElement("small", "", `${version.archive_format} · ${formatSize(version.size_bytes)} · 上传 ${formatDateTime(version.uploaded_at)} · 下载 ${version.download_count} 次`));
-      const hash = createElement("code", "memory-version-hash", `SHA-256 ${version.sha256}`);
+      const hash = createElement("code", "version-hash", `SHA-256 ${version.sha256}`);
       hash.title = version.sha256;
       info.append(hash);
-      const download = createElement("a", "memory-download", "下载");
+      const download = createElement("a", "btn btn--sm", "下载");
       download.href = memoryDownloadUrl(backup.id, version.version);
       download.download = version.original_filename;
       row.append(info, download);

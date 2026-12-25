@@ -32,40 +32,45 @@ function renderEntries(container, entries, compact) {
   visibleEntries.forEach((entry) => {
     const template = accountTemplateParts(entry);
     if (template) {
-      const card = createElement("article", "entry-card entry-card--account");
+      const card = createElement("article", "card entry-card entry-card--account");
       const title = createElement("h3");
       const account = createElement("button", "entry-card__email", "正在读取账号…");
       account.type = "button";
       account.title = "点击复制账号";
       title.append(account);
-      card.append(title);
-      if (entry.description && entry.description !== "账号模板") card.append(createElement("p", "", entry.description));
+      const category = categoryForEntry(entry);
+      const categoryLabel = createElement("small", "card__meta");
+      categoryLabel.append(createElement("i", `dot dot--${category.color}`), document.createTextNode(category.name));
+      const heading = createElement("div", "card__heading");
+      heading.append(title, categoryLabel);
+      const head = createElement("div", "card__head");
+      head.append(iconTile("user", "tile--blue"), heading);
+      card.append(head);
+      if (entry.description && entry.description !== "账号模板") card.append(createElement("p", "card__desc", entry.description));
       container.append(card);
       hydrateAccountEntryCard(card, template, account);
-      const details = createElement("button", "entry-card__details", "查看详情 →");
+      const details = createElement("button", "btn btn--sm entry-card__details", "查看详情");
       details.type = "button";
       details.addEventListener("click", () => openDetail(entry.id));
       card.append(details);
       return;
     }
-    const card = createElement("button", "entry-card");
+    const card = createElement("button", "card card--action entry-card");
     card.type = "button";
-    const top = createElement("div", "entry-card__top");
-    const icon = createElement("span", "entry-card__icon", entry.id.slice(0, 2));
-    const count = createElement("span", "entry-card__count", `${entry.secret_count} 个变量`);
-    top.append(icon, count);
-
     const title = createElement("h3", "", entry.id);
     title.title = entry.id;
-    const description = createElement("p", "", entry.description);
     const category = categoryForEntry(entry);
-    const categoryLabel = createElement("span", `entry-card__category entry-card__category--${category.color}`);
-    categoryLabel.append(createElement("i"), document.createTextNode(category.name));
+    const categoryLabel = createElement("small", "card__meta");
+    categoryLabel.append(createElement("i", `dot dot--${category.color}`), document.createTextNode(category.name));
+    const heading = createElement("div", "card__heading");
+    heading.append(title, categoryLabel);
+    const head = createElement("div", "card__head");
+    head.append(createElement("span", "tile", entry.id.slice(0, 2)), heading);
     const tags = createElement("div", "tag-row");
     appendTags(tags, entry.tags);
-    const openHint = createElement("span", "entry-card__open", "查看详情  →");
-    card.append(top, title, description, categoryLabel, tags);
-    card.append(openHint);
+    const foot = createElement("div", "card__foot");
+    foot.append(tags, createElement("span", "badge", `${entry.secret_count} 个变量`));
+    card.append(head, createElement("p", "card__desc", entry.description), foot);
     card.addEventListener("click", () => openDetail(entry.id));
     container.append(card);
   });
@@ -97,7 +102,7 @@ function renderPaginatedEntries(entries) {
 function renderPageButtons(totalPages) {
   const container = document.querySelector("#entryPageButtons");
   container.replaceChildren();
-  container.append(pageButton("←", state.entryPage - 1, state.entryPage === 1, "上一页", "page-arrow"));
+  container.append(pageButton("‹", state.entryPage - 1, state.entryPage === 1, "上一页", "page-arrow"));
 
   pageSequence(state.entryPage, totalPages).forEach((page) => {
     if (page === "…") {
@@ -112,7 +117,7 @@ function renderPageButtons(totalPages) {
     container.append(button);
   });
 
-  container.append(pageButton("→", state.entryPage + 1, state.entryPage === totalPages, "下一页", "page-arrow"));
+  container.append(pageButton("›", state.entryPage + 1, state.entryPage === totalPages, "下一页", "page-arrow"));
 }
 
 function openEntryDialog() {

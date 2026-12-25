@@ -7,31 +7,34 @@ function renderSkills() {
   list.replaceChildren();
   const categories = [{ id: "__all__", name: "全部", skill_count: state.skills.length }, ...state.skillCategories];
   categories.forEach((category) => {
-    const button = createElement("button", `category-pill ${state.activeSkillCategory === category.id ? "is-active" : ""}`);
+    const button = createElement("button", `pill ${state.activeSkillCategory === category.id ? "is-active" : ""}`);
     button.type = "button";
     button.append(createElement("span", "", category.name), createElement("b", "", String(category.skill_count)));
     button.setAttribute("aria-pressed", String(state.activeSkillCategory === category.id));
     button.addEventListener("click", () => { state.activeSkillCategory = category.id; renderSkills(); });
     strip.append(button);
   });
-  const visible = state.skills.filter((skill) => state.activeSkillCategory === "__all__" || skill.category === state.activeSkillCategory);
+  const query = state.query.toLocaleLowerCase("zh-CN");
+  const visible = state.skills.filter((skill) => (state.activeSkillCategory === "__all__" || skill.category === state.activeSkillCategory)
+    && (!query || `${skill.name} ${skill.description}`.toLocaleLowerCase("zh-CN").includes(query)));
   if (!visible.length) {
-    const empty = createElement("div", "skill-empty glass");
-    empty.append(createElement("span", "", "✦"), createElement("strong", "", "这个分类还没有 Skill"), createElement("p", "", "上传一个 ZIP 包，让你的能力开始流动。"));
+    const empty = createElement("div", "empty-state");
+    empty.append(iconTile("package"), createElement("strong", "", query ? "没有匹配的 Skill" : "这个分类还没有 Skill"), createElement("p", "", query ? "换个关键词，或切换到其他分类试试。" : "上传一个 ZIP 包，让你的能力开始流动。"));
     list.append(empty);
     return;
   }
   visible.forEach((skill) => {
-    const card = createElement("button", "skill-card glass");
+    const card = createElement("button", "card card--action");
     card.type = "button";
-    const top = createElement("div", "skill-card__top");
-    top.append(createElement("span", "skill-card__glyph", "✦"), createElement("span", "skill-card__version", `v${skill.latest_version}`));
-    const name = createElement("h2", "", skill.name);
-    const description = createElement("p", "", skill.description);
-    const foot = createElement("div", "skill-card__foot");
+    const heading = createElement("div", "card__heading");
+    heading.append(createElement("h3", "", skill.name));
+    const head = createElement("div", "card__head");
+    head.append(iconTile("package"), heading);
+    const foot = createElement("div", "card__foot");
     const category = state.skillCategories.find((item) => item.id === skill.category)?.name || "其他";
-    foot.append(createElement("span", "", category), createElement("span", "", formatSize(skill.size_bytes)));
-    card.append(top, name, description, foot);
+    heading.append(createElement("small", "card__meta", category));
+    foot.append(createElement("small", "card__meta", formatSize(skill.size_bytes)), createElement("span", "badge", `v${skill.latest_version}`));
+    card.append(head, createElement("p", "card__desc", skill.description), foot);
     card.addEventListener("click", () => openSkillDetail(skill.id));
     list.append(card);
   });
@@ -66,7 +69,7 @@ function updateSkillFileZone() {
   zone.classList.toggle("is-selected", Boolean(file));
   document.querySelector("#skillFileTitle").textContent = file ? file.name : "把 Skill 包拖到这里";
   document.querySelector("#skillFileSubtitle").textContent = file ? `${formatSize(file.size)} · 已选择 ZIP 包` : "或点击选择 ZIP 文件";
-  document.querySelector("#skillFileAction").innerHTML = file ? "更换文件 <span>↗</span>" : "选择文件 <span>↗</span>";
+  document.querySelector("#skillFileAction").textContent = file ? "更换文件" : "选择文件";
 }
 
 async function openSkillDetail(id) {
@@ -76,24 +79,24 @@ async function openSkillDetail(id) {
     document.querySelector("#skillDetailName").textContent = skill.name;
     const body = document.querySelector("#skillDetailBody");
     body.replaceChildren();
-    body.append(createElement("p", "skill-detail-copy", skill.description));
+    body.append(createElement("p", "dialog-lead", skill.description));
     skill.versions.forEach((version) => {
-      const row = createElement("div", "skill-version-row");
+      const row = createElement("div", "version-row");
       const info = createElement("div");
       info.append(createElement("strong", "", `v${version.version}`), createElement("small", "", `上传 ${formatDate(version.uploaded_at)} · ${formatSize(version.size_bytes)} · 下载 ${version.download_count} 次`));
       info.append(createElement("small", "", version.requires_environment ? `需要额外环境${version.environment_note ? `：${version.environment_note}` : ""}` : "开箱即用"));
-      const hash = createElement("small", "skill-version-hash", `SHA-256 ${version.sha256}`);
+      const hash = createElement("small", "version-hash", `SHA-256 ${version.sha256}`);
       hash.title = version.sha256;
       info.append(hash);
-      const download = createElement("a", "skill-download", "下载 ZIP ↓");
+      const download = createElement("a", "btn btn--sm", "下载 ZIP");
       download.href = version.download_url;
       download.download = `${skill.name}-${version.version}.zip`;
-      const actions = createElement("div", "skill-version-actions");
-      const preview = createElement("button", "skill-preview-button");
+      const actions = createElement("div", "version-actions");
+      const preview = createElement("button", "icon-button");
       preview.type = "button";
       preview.title = `预览 v${version.version} 的 SKILL.md（只读）`;
       preview.setAttribute("aria-label", preview.title);
-      preview.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg>';
+      preview.append(icon("eye"));
       preview.addEventListener("click", () => openSkillPreview(skill, version.version));
       actions.append(preview, download);
       row.append(info, actions);

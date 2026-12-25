@@ -9,9 +9,9 @@ function renderApiKeys() {
     return;
   }
   state.apiKeys.forEach((record) => {
-    const row = createElement("article", "api-key-row");
+    const row = createElement("article", "card api-key-row");
     const identity = createElement("div", "api-key-identity");
-    identity.append(createElement("span", "api-key-identity__icon", "⌁"));
+    identity.append(iconTile("key", "tile--blue"));
     const identityText = createElement("div");
     identityText.append(createElement("strong", "", record.name), createElement("small", "", record.note || "没有公开备注"));
     identityText.append(createElement("small", "api-key-permission-summary", permissionLabel(record.permissions)));
@@ -22,22 +22,22 @@ function renderApiKeys() {
     tokenValue.dataset.keyId = record.id;
     token.append(tokenValue);
 
-    const status = createElement("span", `api-key-status ${record.status === "revoked" ? "api-key-status--revoked" : ""}`.trim(), record.status === "revoked" ? "已撤销" : "已启用");
+    const status = createElement("span", `badge ${record.status === "revoked" ? "badge--danger" : "badge--ok"}`, record.status === "revoked" ? "已撤销" : "已启用");
     const actions = createElement("div", "api-key-actions");
-    const reveal = createElement("button", "api-key-action", "显示");
+    const reveal = createElement("button", "btn btn--sm", "显示");
     reveal.type = "button";
     reveal.title = "显示 API Key";
     reveal.setAttribute("aria-label", `显示 ${record.name} 的 API Key`);
     reveal.disabled = record.status === "revoked";
     reveal.addEventListener("click", () => revealApiKey(record, tokenValue, reveal));
-    const permission = createElement("button", "api-key-action", "权限");
+    const permission = createElement("button", "btn btn--sm", "权限");
     permission.type = "button";
     permission.disabled = record.status === "revoked";
     permission.addEventListener("click", () => openApiKeyPermissionDialog(record));
-    const statusAction = createElement("button", `api-key-action ${record.status === "revoked" ? "api-key-action--restore" : "api-key-action--revoke"}`, record.status === "revoked" ? "启用" : "撤销");
+    const statusAction = createElement("button", "btn btn--sm", record.status === "revoked" ? "启用" : "撤销");
     statusAction.type = "button";
     statusAction.addEventListener("click", () => toggleApiKeyStatus(record, statusAction));
-    const remove = createElement("button", "api-key-action api-key-action--delete", "删除");
+    const remove = createElement("button", "btn btn--sm btn--danger-soft", "删除");
     remove.type = "button";
     remove.addEventListener("click", () => deleteApiKey(record, remove));
     actions.append(reveal, permission, statusAction, remove);
@@ -199,7 +199,7 @@ async function revealApiKey(record, tokenElement, button) {
     button.textContent = "隐藏";
     let copy = button.parentElement.querySelector(".api-key-copy");
     if (!copy) {
-      copy = createElement("button", "api-key-action api-key-copy", "复制");
+      copy = createElement("button", "btn btn--sm api-key-copy", "复制");
       copy.type = "button";
       copy.addEventListener("click", async () => {
         await navigator.clipboard.writeText(tokenElement.textContent);
@@ -221,7 +221,6 @@ function openApiKeyActionDialog(record, type, button) {
   const destructive = type === "delete";
   const restoring = type === "restore";
   document.querySelector("#apiKeyActionTitle").textContent = destructive ? "永久删除 API Key" : restoring ? "重新启用 API Key" : "撤销 API Key";
-  document.querySelector("#apiKeyActionKicker").textContent = destructive ? "IRREVERSIBLE ACTION" : "CONFIRM ACTION";
   document.querySelector("#apiKeyActionName").textContent = record.name;
   document.querySelector("#apiKeyActionPrefix").textContent = `${record.prefix}••••••••••••`;
   document.querySelector("#apiKeyActionLead").textContent = destructive
@@ -233,7 +232,7 @@ function openApiKeyActionDialog(record, type, button) {
   warning.hidden = !destructive;
   const confirm = document.querySelector("#apiKeyActionConfirm");
   confirm.textContent = destructive ? "永久删除" : restoring ? "重新启用" : "撤销访问";
-  confirm.className = destructive ? "danger-button" : "primary-button api-key-confirm-button";
+  confirm.className = destructive ? "btn btn--danger" : "btn btn--primary";
   apiKeyActionDialog.showModal();
 }
 

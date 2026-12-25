@@ -26,12 +26,12 @@ function renderCategoryStrip() {
     entry_count: state.snapshot?.entries?.length || 0,
   };
   [allCategory, ...categories()].forEach((category) => {
-    const button = createElement("button", `category-pill category-pill--${category.color}`);
+    const button = createElement("button", "pill");
     button.type = "button";
     button.dataset.category = category.id;
     button.setAttribute("aria-pressed", String(state.activeCategory === category.id));
     button.append(
-      createElement("i"),
+      createElement("i", `dot dot--${category.color}`),
       createElement("span", "", category.name),
       createElement("b", "", String(category.entry_count)),
     );
@@ -82,7 +82,7 @@ function renderCategoryManager() {
     const item = createElement("div", "category-manager-item");
     const identity = createElement("div", "category-manager-item__identity");
     identity.append(
-      createElement("i", `category-color category-color--${category.color}`),
+      createElement("i", `dot dot--${category.color}`),
       createElement("strong", "", category.name),
     );
     item.append(identity, createElement("span", "", `${category.entry_count} 个资源`));
@@ -106,7 +106,7 @@ function renderCategoryEntryPicker() {
     checkbox.addEventListener("change", updateCategorySelection);
     const copy = createElement("span", "category-entry-item__copy");
     copy.append(createElement("strong", "", entry.id), createElement("small", "", category.name));
-    label.append(checkbox, createElement("i", `category-color category-color--${category.color}`), copy);
+    label.append(checkbox, createElement("i", `dot dot--${category.color}`), copy);
     container.append(label);
   });
   document.querySelector("#categorySelectAll").checked = false;

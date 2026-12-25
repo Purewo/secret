@@ -8,7 +8,7 @@ function serviceBase() {
 function renderServices() {
   document.querySelector("#mountedServices").replaceChildren(...state.services.map((service) => {
     const check = state.serviceChecks[service.id] || {};
-    const card = createElement("article", "service-card");
+    const card = createElement("article", "card service-card");
     const status = createElement("p", check.error ? "service-card__error" : "", check.error
       || (check.tools ? `连接正常 · ${check.tools.length} 个工具` : check.pending ? "正在检测…" : "尚未检测"));
     status.setAttribute("role", "status");
@@ -20,7 +20,7 @@ function renderServices() {
     };
     row("上游 MCP 地址", createElement("code", "", service.url));
     row("Bearer Token", service.has_token ? "已加密保存" : "未设置");
-    row(`${service.name} 专用入口`, createElement("code", "", `${serviceBase()}/${service.id}`));
+    row("专用入口", createElement("code", "", `${serviceBase()}/${service.id}`));
     if (check.tools?.length) {
       const tools = document.createElement("details");
       const list = createElement("ul", "service-tools");
@@ -34,14 +34,16 @@ function renderServices() {
     }
     const actions = createElement("div", "service-actions");
     [["重新检测", () => checkService(service.id)], ["编辑", () => openServiceDialog(service)], ["删除", () => deleteService(service)]].forEach(([text, action]) => {
-      const button = createElement("button", `api-key-action ${text === "删除" ? "api-key-action--delete" : ""}`.trim(), text);
+      const button = createElement("button", `btn btn--sm ${text === "删除" ? "btn--danger-soft" : ""}`.trim(), text);
       button.type = "button";
       button.disabled = text === "重新检测" && Boolean(check.pending);
       button.setAttribute("aria-label", `${text} ${service.name}`);
       button.addEventListener("click", action);
       actions.append(button);
     });
-    card.append(createElement("h2", "", service.name), status, details, actions);
+    const head = createElement("div", "card__head");
+    head.append(iconTile("nodes"), createElement("h2", "", service.name));
+    card.append(head, status, details, actions);
     return card;
   }));
 }
